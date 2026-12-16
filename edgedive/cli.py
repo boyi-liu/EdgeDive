@@ -7,7 +7,7 @@ from . import __version__
 from .backends import Qwen, Reference
 from .replay import record
 from .schedule import Policy
-from .sources import synthetic, video
+from .sources import camera, synthetic, video
 
 
 def main(argv=None):
@@ -18,6 +18,8 @@ def main(argv=None):
     src = cmd.add_mutually_exclusive_group()
     src.add_argument("--scenario", choices=("gui", "robot"), default="gui")
     src.add_argument("--video", help="local video file")
+    src.add_argument("--camera", type=int, help="explicitly open a camera by index in live mode")
+    cmd.add_argument("--live", action="store_true", help="run a paced or real camera producer")
     cmd.add_argument("--fps", type=float)
     cmd.add_argument("--frames", type=int, default=60)
     cmd.add_argument("--size", type=int, default=224)
@@ -32,7 +34,7 @@ def main(argv=None):
     cmd.add_argument("--prompt", default="Describe the visible target in one sentence.")
     cmd.add_argument("--tokens", type=int, default=16)
     cmd.add_argument("--window-cache", action="store_true")
-    cmd.add_argument("--policy", choices=("fifo", "latest", "stride", "budget"), default="fifo")
+    cmd.add_argument("--policy", choices=("fifo", "latest", "stride", "budget"), default=None)
     cmd.add_argument("--stride", type=int, default=2)
     cmd.add_argument(
         "--bandwidth-gbps", type=float, default=1.0, help="logical GB/s budget (decimal bytes)"
@@ -46,10 +48,17 @@ def main(argv=None):
     cmd.add_argument("--max-gap-ms", type=float, default=200.0)
     cmd.add_argument("--event-threshold", type=float, default=0.08)
     args = parser.parse_args(argv)
+    args.policy = args.policy or ("latest" if args.live else "fifo")
+    if args.live and args.policy not in ("budget", "latest"):
+        parser.error("live mode supports latest or budget")
+    if args.camera is not None and (not args.live or args.camera < 0 or args.fps is not None):
+        parser.error("choose --live with a nonnegative camera index and no FPS override")
     if min(args.frames, args.tokens) < 1:
         parser.error("frames and tokens must be positive")
     try:
-        if args.video:
+        if args.camera is not None:
+            frames = camera(args.camera, args.frames)
+        elif args.video:
             frames = video(args.video, args.frames, args.fps)
         else:
             frames = synthetic(
@@ -97,6 +106,19 @@ def main(argv=None):
             args.stride,
             args.event_threshold,
         )
-        print(json.dumps(record(args.out, vars(args), backend, frames, policy), indent=2))
+        print(
+            json.dumps(
+                record(
+                    args.out,
+                    vars(args),
+                    backend,
+                    frames,
+                    policy,
+                    live=args.live,
+                    pace=args.camera is None,
+                ),
+                indent=2,
+            )
+        )
     except (ValueError, OSError, ImportError) as e:
         parser.error(str(e))

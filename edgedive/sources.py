@@ -63,3 +63,25 @@ def video(path, limit, fps=None) -> Iterator[Frame]:
             yield Frame(i, i * 1000.0 / rate, cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))
     finally:
         cap.release()
+
+
+def camera(index, limit):
+    """Open a local camera only when explicitly selected and stop after limit frames."""
+    import time
+
+    import cv2
+
+    cap = cv2.VideoCapture(index)
+    try:
+        if not cap.isOpened():
+            raise ValueError(f"cannot open camera {index}")
+        start = time.perf_counter()
+        for i in range(limit):
+            ok, bgr = cap.read()
+            if not ok:
+                raise ValueError(f"camera read failed at frame {i}")
+            yield Frame(
+                i, (time.perf_counter() - start) * 1000, cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+            )
+    finally:
+        cap.release()

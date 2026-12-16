@@ -54,17 +54,20 @@ def summary(rows):
     if not rows:
         raise ValueError("no frames")
     finished = [r for r in rows if r["admitted"]]
+    overwritten = sum(r.get("overwritten", 0) for r in rows)
     result = {
-        "received": len(rows),
+        "received": len(rows) + overwritten,
         "processed": len(finished),
-        "dropped": len(rows) - len(finished),
-        "input_bytes": sum(r["input_bytes"] for r in rows),
+        "dropped": len(rows) + overwritten - len(finished),
+        "input_bytes": sum(r["input_bytes"] + r.get("overwritten_bytes", 0) for r in rows),
         "charge_bytes": sum(r["policy_metrics"]["charge_bytes"] for r in rows),
         "schedule_ms": sum(r["schedule_ms"] for r in rows),
     }
     result["reasons"] = {
         k: sum(r["reason"] == k for r in rows) for k in sorted({r["reason"] for r in rows})
     }
+    if overwritten:
+        result["reasons"]["overwritten"] = overwritten
     for col in ("service_ms", "age_ms"):
         for q in (50, 95):
             result[f"p{q}_{col}"] = (
@@ -75,7 +78,15 @@ def summary(rows):
     return result
 
 
-def record(directory, config, backend, frames, policy=DEFAULT_POLICY):
+def record(directory, config, backend, frames, policy=DEFAULT_POLICY, *, live=False, pace=True):
+    from .live import stream
+
+    mode = ("paced" if pace else "arrival") if live else "offline-measured-service"
+    observations = (
+        stream(frames, backend, policy, pace=pace)
+        if live
+        else replay(frames, backend, policy=policy)
+    )
     out = Path(directory)
     out.mkdir(parents=True, exist_ok=False)
     meta = {
@@ -85,14 +96,14 @@ def record(directory, config, backend, frames, policy=DEFAULT_POLICY):
         "platform": platform.system(),
         "architecture": platform.machine(),
         "backend": backend.name,
-        "clock": "offline-measured-service",
+        "clock": mode,
         "config": config,
         "policy": asdict(policy),
     }
     (out / "config.json").write_text(json.dumps(meta, indent=2, allow_nan=False) + "\n")
     rows = []
     with (out / "frames.jsonl").open("w") as trace:
-        for row in replay(frames, backend, policy=policy):
+        for row in observations:
             trace.write(json.dumps(row, allow_nan=False) + "\n")
             rows.append({k: v for k, v in row.items() if k not in ("metrics", "output")})
     report = summary(rows)
