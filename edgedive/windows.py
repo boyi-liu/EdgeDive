@@ -23,6 +23,7 @@ class WindowCache:
     def reset(self):
         self.signature = None
         self.raw = self.local = self.output = None
+        self.order = self.inverse = self.bounds = self.full = self.pos = None
         self.metrics = {}
 
     def install(self):
@@ -85,7 +86,9 @@ class WindowCache:
                 0, dtype=torch.int32
             )
             pos = tuple(p.index_select(0, scatter) for p in self.pos)
-        current = v.patch_embed(x.index_select(0, take))
+        # Preserve the full patch-convolution shape. On CUDA, shrinking its batch
+        # can change the cuDNN TF32 algorithm and cause patch-level drift.
+        current = v.patch_embed(x).index_select(0, take)
         for i in range(self.boundary):
             current = v.blocks[i](current, cu_seqlens=bounds, position_embeddings=pos)
         local = current
