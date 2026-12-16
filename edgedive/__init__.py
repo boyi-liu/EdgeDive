@@ -1,6 +1,6 @@
 """Streaming inference and measurement for visual agents."""
 
-__version__ = "1.3.0"
+__version__ = "1.3.1"
 
 from .backends import Backend, Result
 from .live import stream

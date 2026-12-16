@@ -62,10 +62,13 @@ class FastVisionTests(unittest.TestCase):
                 self.assertTrue(torch.equal(model.tensor(x), dense.tensor(x)))
                 meta = model.cache.metrics
                 self.assertTrue(meta["verified"])
-                if mode == "dynamic":
+                if mode == "dynamic" and meta["plans"]:
                     self.assertEqual(meta["vision_mode"], "partial")
                     self.assertEqual(meta["changed_rows"], 4)
                     self.assertEqual(meta["padding_rows"], meta["bucket_rows"] - 4)
+                elif mode == "dynamic":
+                    self.assertEqual(meta["vision_mode"], "refresh")
+                    self.assertEqual(meta["decision"], "no_matching_shape")
                 else:
                     self.assertEqual(meta["decision"], "static")
                 x[:] = 128
@@ -75,8 +78,57 @@ class FastVisionTests(unittest.TestCase):
                 model.tensor(x[:96])
                 self.assertEqual(model.cache.metrics["vision_mode"], "calibrate")
 
+    def exact_prefix(self, mode, verify=True):
+        """Make the local residual blocks identities for deterministic shape acceptance.
+
+        The patch projection, full-vision suffix and real gather/scatter still run.
+        Random weights can legitimately reject all buckets on some CPU kernels.
+        """
+        import torch
+
+        model = self.model(mode, verify=verify)
+        with torch.no_grad():
+            for block in model.vision.blocks[: model.cache.boundary]:
+                for proj in (block.attn.proj, block.mlp.down_proj):
+                    proj.weight.zero_()
+                    if proj.bias is not None:
+                        proj.bias.zero_()
+        return model
+
+    def test_partial_update_with_approved_shape(self):
+        import torch
+
+        model = self.exact_prefix("dynamic")
+        x = np.zeros((144, 144, 3), dtype=np.uint8)
+        with torch.inference_mode():
+            before = model.tensor(x)
+            x[-1, -1] = 255
+            after = model.tensor(x)
+        meta = model.cache.metrics
+        self.assertFalse(torch.equal(before, after))
+        self.assertTrue(meta["verified"])
+        self.assertEqual(meta["vision_mode"], "partial")
+        self.assertEqual(meta["changed_rows"], 4)
+        self.assertEqual(meta["padding_rows"], meta["bucket_rows"] - 4)
+
+    def test_no_matching_shape_refreshes_without_pricing(self):
+        model = self.model("predict")
+        x = np.zeros((144, 144, 3), dtype=np.uint8)
+        with (
+            patch.object(model.cache, "_candidates", return_value=()),
+            patch.object(model.cache, "_price", side_effect=AssertionError),
+            patch.object(model.cache, "_changed", side_effect=AssertionError),
+        ):
+            model.infer(x)
+            meta = model.infer(255 - x).metrics
+        self.assertEqual(meta["vision_mode"], "refresh")
+        self.assertEqual(meta["decision"], "no_matching_shape")
+        self.assertTrue(meta["verified"])
+        self.assertIsNone(meta["predicted_full_ms"])
+        self.assertIsNone(meta["disabled_reason"])
+
     def test_reject_cost_before_scan(self):
-        model = self.model("predict", verify=False)
+        model = self.exact_prefix("predict", verify=False)
         x = np.zeros((144, 144, 3), dtype=np.uint8)
         meta = model.infer(x).metrics
         self.assertGreater(meta["predicted_full_ms"], 0)

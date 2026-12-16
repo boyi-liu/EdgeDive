@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.3.1
+
+* Exercise both successful and rejected window calibration on CPUs with different numerical kernels. Test pricing and partial updates with a deterministic local prefix while checking the original random model against native vision. Run both CI environments independently. Inference and the v1.3 measurements are unchanged.
+
 ## v1.3.0
 
 * Share the `VisionAgent` interface, seven fast vision modes, snapshot lifecycle and optional embedding verification across GUI-Actor and StarVLA. Native inference remains the default.

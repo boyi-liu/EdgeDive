@@ -9,6 +9,7 @@ permissions:
 jobs:
   windows:
     strategy:
+      fail-fast: false
       matrix:
         extra: [gui, qwen]
     runs-on: ubuntu-latest
