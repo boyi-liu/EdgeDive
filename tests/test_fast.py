@@ -116,6 +116,8 @@ class FastVisionTests(unittest.TestCase):
             self.assertIsNone(model.cache.metrics["disabled_reason"])
 
     def test_invalid_and_incompatible_modes(self):
+        import torch
+
         from edgedive.fast import FastVision
         from edgedive.windows import MiniVision
 
@@ -123,7 +125,7 @@ class FastVisionTests(unittest.TestCase):
         self.assertRaises(ValueError, FastVision, model.vision, "unknown")
         with self.assertRaisesRegex(ValueError, "CUDA"):
             self.model("fused").infer(np.zeros((96, 96, 3), dtype=np.uint8))
-        model.vision.blocks[0].attn.config._attn_implementation = "eager"
+        model.vision.blocks[0].attn = torch.nn.Identity()
         self.assertRaises(ValueError, FastVision, model.vision, "layout")
 
     def test_cuda_rotation_and_replay(self):

@@ -163,19 +163,25 @@ def summarize(rows):
         if int(r["hit"]) != checked["hit"]:
             raise ValueError("incorrect click score")
         group[i, j] = (r, checked, t)
-    if "native" not in modes:
-        raise ValueError("missing native baseline")
+    if "native" not in modes or len(modes) < 2:
+        raise ValueError("missing native baseline or candidate")
     native = modes["native"]
-    if len(inputs) < 2 or set(native) != {
-        (i, j) for i in range(1 + max(k[0] for k in native)) for j in range(len(inputs))
-    }:
+    passes = 1 + max(k[0] for k in native)
+    if len(inputs) < 2 or len(native) != passes * len(inputs) or max(inputs) + 1 != len(inputs):
         raise ValueError("incomplete reference stream")
+    if any(group.keys() != native.keys() for group in modes.values()):
+        raise ValueError("unpaired clicks")
+    initial = sorted(modes, key=lambda name: int(modes[name][0, 0][0]["position"]))
+    if initial[0] != "native":
+        raise ValueError("expected native first on the initial observation")
+    for i, j in native:
+        for pos, name in enumerate(order(initial, j, i)):
+            if int(modes[name][i, j][0]["position"]) != pos:
+                raise ValueError("unexpected execution order")
     warm = [k for k in native if k[1] > 0]
     first = [k for k in native if k[1] == 0]
     report = []
     for name, group in modes.items():
-        if group.keys() != native.keys():
-            raise ValueError("unpaired clicks")
         sample = [group[k][2] for k in warm]
         points = [
             k
