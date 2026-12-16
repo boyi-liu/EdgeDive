@@ -52,7 +52,9 @@ CLI replay supplies one RGB view. To provide synchronized views and state in Pyt
 
 `python -m edgedive.compare runs/robot-dense runs/robot-calibrated` prints CSV and exits with a nonzero status when outputs differ. It requires all-frame traces with matching frame indices and timestamps. Keep the actual input, model, prompt, preprocessing and device identical. Max absolute error is computed over normalized coordinates or the entire action chunk. Pixel agreement is tracked separately.
 
-The [v1.0 A100 check](results/README.md#agent-predictions) found numerical drift in both trained adapters. Since v1.1, StarVLA's `--window-cache` verifies partial updates against native vision. `--calibrated-cache` is an experimental option for measuring the cost of the calibrated computation without that extra pass. See [cache internals](cache.md) and the [new results](results/v1.1/README.md).
+The [v1.0 A100 check](results/README.md#agent-predictions) found numerical drift in both trained adapters. Since v1.1, StarVLA's `--window-cache` verifies partial updates against native vision. `--calibrated-cache` is an experimental option for measuring the cost of the calibrated computation without that extra pass. See [cache internals](cache.md) and the [v1.1 results](results/v1.1/README.md).
+
+For faster single-view StarVLA inference see the [v1.2 guide](performance.md). Start with `--fast-vision layout --verify-vision` or use `--fast-vision graph --verify-vision` on CUDA with Triton. The [performance study](results/v1.2/README.md) measures setup, steady-state latency and action agreement. Run `python -m edgedive.performance --help` to compare modes in rotating order.
 
 For a paired experiment in one process, run the following in the StarVLA environment. The optional `--clip FILE PROMPT` can be repeated for recorded observations after installing OpenCV.
 

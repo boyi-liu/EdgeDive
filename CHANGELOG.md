@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.2.0
+
+* Add opt-in single-view StarVLA fast paths for cached SDPA layouts, calibrated dynamic window groups, measured cache cost prediction, fused Q/K rotary embedding and CUDA Graph replay. Native inference remains the default.
+* Add `--verify-vision` to compare changed embeddings before action prediction and fall back to the native result on drift. See the [mode guide](docs/performance.md).
+* Add an interleaved benchmark with paired action checks, a NumPy-only latency report and [shared A100 results](docs/results/v1.2/README.md) that separate setup costs from steady-state inference.
+
 ## v1.1.0
 
 * StarVLA now calibrates token counts against native local activations. Its `--window-cache` option verifies every partial embedding before action prediction and falls back to native vision on a mismatch. This changes its cost relative to v1.0. Other backends retain their original window behavior.

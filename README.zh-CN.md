@@ -21,6 +21,16 @@ edgedive bench --scenario robot --live --policy budget --pass-bytes 300000000 \
 
 每次运行请指定新的输出目录。`config.json` 保存参数，`frames.jsonl` 保存逐帧决策和模型输出，`summary.json` 汇总推理耗时、丢帧数和画面年龄。`p95_age_ms` 衡量从采集到返回结果的时间，建议一起看处理帧数、最大采样间隔和短事件覆盖率。
 
+## StarVLA v1.2 · 实际推理能快多少？
+
+在共享 A100 上，`--fast-vision graph` 将稳态平均推理耗时从 **258.7 ms 降到 129.2 ms**，相对原生为 2.00 倍，相对 v1.1 校准模式为 1.82 倍。把首次初始化算进 19 帧短序列后，`--fast-vision layout` 最快，相对原生为 1.67 倍。7 种模式各自的 577 组动作均与原生推理逐值一致。上述计时未开启额外的原生视觉校验，换用新输入时建议先加上 `--verify-vision`。
+
+[选择推理模式](docs/performance.md) · [A100 实验和逐帧数据](docs/results/v1.2/README.md)
+
+```bash
+python -m edgedive.latency docs/results/v1.2/latency.csv
+```
+
 ## 在 Apple GPU 上试用
 
 ```bash

@@ -31,6 +31,16 @@ The first command locates a synthetic red square. The second paces a 30 FPS stre
 
 Each run creates a new directory with `config.json`, `frames.jsonl` and `summary.json`. Read `p95_age_ms` together with `processed`, `dropped` and `max_capture_gap_ms`. A model can deliver fresh observations while missing a short event.
 
+## StarVLA v1.2 · How much faster is inference?
+
+On the shared A100, `--fast-vision graph` reduced mean steady-state policy time from **258.7 to 129.2 ms** (2.00× native, 1.82× v1.1 calibrated). Including setup on 19-frame streams, `--fast-vision layout` was fastest at 1.67× native. All seven modes matched 577/577 native action chunks on the evaluation set. Timing excludes the extra native pass enabled by `--verify-vision`. Use that check on new inputs.
+
+[Choose a mode](docs/performance.md) · [A100 comparisons and CSV files](docs/results/v1.2/README.md)
+
+```bash
+python -m edgedive.latency docs/results/v1.2/latency.csv
+```
+
 ## Compare visual reuse
 
 ```bash
