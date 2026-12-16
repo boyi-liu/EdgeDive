@@ -70,6 +70,22 @@ class WindowCache:
             self.metrics = self._stats("dense", 0, compared)
             return output
 
+        return self._encode(x, grid_thw, signature, same, compared)
+
+    def _changed(self, x):
+        delta = (x != self.raw).any(dim=1).index_select(0, self.order)
+        return torch.stack([w.any() for w in delta.split(self.widths)]).tolist()
+
+    def _suffix(self, local):
+        v = self.vision
+        state = local
+        for i in range(self.boundary, len(v.blocks)):
+            span = self.full if i in v.fullatt_block_indexes else self.bounds
+            state = v.blocks[i](state, cu_seqlens=span, position_embeddings=self.pos)
+        return v.merger(state).index_select(0, self.inverse)
+
+    def _encode(self, x, grid_thw, signature, same, compared):
+        v = self.vision
         if not same:
             self.reset()
             self._layout(grid_thw, x.device)
@@ -77,11 +93,7 @@ class WindowCache:
         # Patch projection is position-independent. Group by the transformer's
         # actual window permutation, including incomplete right/bottom windows.
         idx = self.order
-        if same:
-            delta = (x != self.raw).any(dim=1).index_select(0, idx)
-            changed = torch.stack([w.any() for w in delta.split(self.widths)]).tolist()
-        else:
-            changed = [True] * len(self.widths)
+        changed = self._changed(x) if same else [True] * len(self.widths)
         active = sum(changed)
         if active == len(changed):
             take = idx
@@ -112,11 +124,7 @@ class WindowCache:
             # Advanced indexing also works on Metal without a CPU fallback.
             local = self.local.clone()
             local[scatter] = current
-        state = local
-        for i in range(self.boundary, len(v.blocks)):
-            span = self.full if i in v.fullatt_block_indexes else self.bounds
-            state = v.blocks[i](state, cu_seqlens=span, position_embeddings=self.pos)
-        output = v.merger(state).index_select(0, self.inverse)
+        output = self._suffix(local)
 
         # Publish a consistent snapshot only after all downstream work succeeds.
         self.raw, self.local, self.output = x.clone(), local, output.clone()

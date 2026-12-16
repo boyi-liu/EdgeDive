@@ -128,12 +128,18 @@ class StarVLA:
         model = baseframework.from_pretrained(checkpoint, **options).to(device).eval()
         instance = cls(model, prompt)
         if cache:
+            from .precision import CalibratedWindowCache
             from .windows import WindowCache
 
             tower = model.qwen_vl_interface.model.visual
             if not hasattr(tower, "get_window_index"):
                 raise ValueError("window reuse requires the Qwen2.5-VL vision encoder")
-            instance.cache = WindowCache(tower, identical_only=cache == "identical").install()
+            if cache == "identical":
+                instance.cache = WindowCache(tower, identical_only=True).install()
+            else:
+                instance.cache = CalibratedWindowCache(
+                    tower, verify=cache != "calibrated"
+                ).install()
         return instance
 
     def predict(self, views, state=None):

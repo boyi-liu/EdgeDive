@@ -42,7 +42,12 @@ def main(argv=None):
     reuse.add_argument(
         "--window-cache",
         action="store_true",
-        help="experimental partial updates, may change numerical outputs",
+        help="partial updates, checked against native vision on StarVLA only",
+    )
+    reuse.add_argument(
+        "--calibrated-cache",
+        action="store_true",
+        help="StarVLA only, calibrate once per layout and skip per-update verification",
     )
     cmd.add_argument("--base-vlm", help="local StarVLA base model directory")
     cmd.add_argument("--policy", choices=("fifo", "latest", "stride", "budget"), default=None)
@@ -66,6 +71,10 @@ def main(argv=None):
     )
     args = parser.parse_args(argv)
     cache = "identical" if args.identical_cache else args.window_cache
+    if args.calibrated_cache:
+        if args.backend != "starvla":
+            parser.error("--calibrated-cache requires StarVLA")
+        cache = "calibrated"
     args.policy = args.policy or ("latest" if args.live else "fifo")
     if args.live and args.policy not in ("budget", "latest"):
         parser.error("live mode supports latest or budget")
