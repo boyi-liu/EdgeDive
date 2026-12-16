@@ -1,3 +1,4 @@
 include README.zh-CN.md CHANGELOG.md CONTRIBUTING.md
 recursive-include docs *.md *.csv *.json
+include docs/results/v1.3/Apache-2.0.txt
 recursive-include tests *.py

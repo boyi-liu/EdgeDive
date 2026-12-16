@@ -31,6 +31,18 @@ The first command locates a synthetic red square. The second paces a 30 FPS stre
 
 Each run creates a new directory with `config.json`, `frames.jsonl` and `summary.json`. Read `p95_age_ms` together with `processed`, `dropped` and `max_capture_gap_ms`. A model can deliver fresh observations while missing a short event.
 
+## GUI-Actor and StarVLA share one vision interface in v1.3
+
+Both adapters now support `--fast-vision`, `--verify-vision` and the same seven policies. On 109 distinct 960 × 540 Windows screenshots from ScreenSpot-v2, GUI-Actor hit **96/109** targets with both native and optimized vision. Every predicted point and pixel matched, including the misses.
+
+On one shared A100, `graph` averaged **373.69 ms** after the first call. That was 9.63× faster than the pinned masked SDPA implementation and **1.18×** faster than moving the window boundaries to the CPU. Including setup, those ratios were 8.52× and 1.04×. These results depend on the SDK and GPU load. The timing run omitted per-update verification.
+
+[Shared interface](docs/performance.md) · [Click accuracy, latency, masks and reproduction](docs/results/v1.3/README.md)
+
+```bash
+python -m edgedive.grounding report docs/results/v1.3/desktop.csv
+```
+
 ## StarVLA v1.2 · How much faster is inference?
 
 On the shared A100, `--fast-vision graph` reduced mean steady-state policy time from **258.7 to 129.2 ms** (2.00× native, 1.82× v1.1 calibrated). Including setup on 19-frame streams, `--fast-vision layout` was fastest at 1.67× native. All seven modes matched 577/577 native action chunks on the evaluation set. Timing excludes the extra native pass enabled by `--verify-vision`. Use that check on new inputs.

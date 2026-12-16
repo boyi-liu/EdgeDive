@@ -7,7 +7,7 @@ Each frozen Qwen2.5-VL vision tower owns one snapshot per serial stream. All cac
 | `--identical-cache` | Run the original vision forward with the complete input | Input and final embedding |
 | `--window-cache` | Refresh affected attention windows, then recompute the global suffix. StarVLA also calibrates and checks the result against native vision. | Input, local hidden state, embedding and window layout |
 | `--calibrated-cache` | StarVLA only. Use the calibrated layout without the per-update native check. | Same as window mode |
-| `--fast-vision MODE` | StarVLA only. [Reuse SDPA layouts, select calibrated windows, fuse rotary embedding or replay graphs](performance.md). Add `--verify-vision` to check each changed update. | Layout, input, local state, embedding and optional CUDA Graph buffers |
+| `--fast-vision MODE` | GUI-Actor and StarVLA. [Reuse SDPA layouts, select calibrated windows, fuse rotary embedding or replay graphs](performance.md). Add `--verify-vision` to check each changed update. | Layout, input, local state, embedding, optional attention masks and CUDA Graph buffers |
 
 ## Experimental window updates
 

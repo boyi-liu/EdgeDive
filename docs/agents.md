@@ -7,13 +7,16 @@ Both adapters accept a local checkpoint, an instruction and RGB frames. They ret
 | GUI-Actor | [microsoft/GUI-Actor at 23f2721](https://github.com/microsoft/GUI-Actor/tree/23f27214d5043bc79dce3523af030364aadc4a0e) | transformers 4.51.3, qwen-vl-utils 0.0.8, accelerate 1.1.1 |
 | StarVLA | [starVLA/starVLA at eb45118](https://github.com/starVLA/starVLA/tree/eb4511803ed87c3f85b3791160d3005e6c0d9c2b) | transformers 4.57.6, qwen-vl-utils 0.0.14, accelerate 1.5.2 |
 
-These versions identify the tested paths. Follow the linked repositories for full dependencies. The EdgeDive `qwen` extra pins Transformers 4.57.6 and will conflict with the tested GUI-Actor environment. Use new output directories for each run.
+These versions identify the tested paths. Follow the linked repositories for full dependencies. The `gui` and `qwen` extras pin different Transformers versions. Install them in separate environments. Use new output directories for each run.
 
 ## Desktop grounding
 
 Make the upstream `src` directory importable and point `GUI_MODEL` to a local [GUI-Actor-3B-Qwen2.5-VL](https://huggingface.co/microsoft/GUI-Actor-3B-Qwen2.5-VL) directory. The adapter maps the first predicted normalized point to a pixel inside the image bounds. An empty candidate list produces an abstention.
 
 ```bash
+# From the EdgeDive checkout, in the GUI-Actor environment.
+python -m pip install -e '.[gui]'
+export PYTHONPATH="$GUI_ACTOR_ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
 gui_run() {
   edgedive bench --backend gui-actor --model "$GUI_MODEL" --device cuda \
     --scenario gui --size 320 --frames 8 --prompt "Click the red square." "$@"
@@ -21,10 +24,22 @@ gui_run() {
 gui_run --out runs/gui-dense
 gui_run --identical-cache --out runs/gui-same
 gui_run --window-cache --out runs/gui-windows
+gui_run --fast-vision graph --verify-vision --out runs/gui-checked
 python -m edgedive.compare runs/gui-dense runs/gui-same
+python -m edgedive.compare runs/gui-dense runs/gui-checked
 ```
 
 For a recording replace `--scenario gui` with `--video desktop.mp4`. The upstream model may resize the image. Returned pixels refer to the input resolution.
+
+For the [labeled click evaluation](results/v1.3/README.md), set `GUI_ACTOR_ROOT` to the pinned upstream checkout, `GUI_MODEL` to the checkpoint and `SCREENS` to the directory containing the ScreenSpot-v2 ZIP and JSON files. Use CUDA with the tested Triton stack for graph replay. The first command below requires only the core package.
+
+```bash
+python -m edgedive.grounding report docs/results/v1.3/desktop.csv
+python -m edgedive.grounding run --dataset "$SCREENS" --model "$GUI_MODEL" \
+  --platform desktop --resolution 960 540 --modes host layout graph --out runs/desktop
+```
+
+The `host` control moves the two boundary tensors to the CPU once per image in the masked SDPA version. It retains no cross-image state. The seven [fast modes](performance.md) support either agent. The older GUI-Actor `--window-cache` still performs unchecked window updates for compatibility.
 
 ## Robot observation replay
 

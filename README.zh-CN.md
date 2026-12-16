@@ -21,6 +21,18 @@ edgedive bench --scenario robot --live --policy budget --pass-bytes 300000000 \
 
 每次运行请指定新的输出目录。`config.json` 保存参数，`frames.jsonl` 保存逐帧决策和模型输出，`summary.json` 汇总推理耗时、丢帧数和画面年龄。`p95_age_ms` 衡量从采集到返回结果的时间，建议一起看处理帧数、最大采样间隔和短事件覆盖率。
 
+## v1.3 · GUI-Actor 与 StarVLA 共用视觉推理接口
+
+两个适配器现在都支持 `--fast-vision`、`--verify-vision` 和同一套 7 种优化模式。在 ScreenSpot-v2 中 109 张不同的 960 × 540 Windows 截图上，GUI-Actor 的原生和优化模式均命中 **96/109** 个目标，所有归一化坐标和点击像素都一致，包括 13 次未命中。
+
+在共享 A100 上，`graph` 首帧后的平均耗时为 **373.69 ms**，相对指定版本的原生掩码注意力实现为 9.63 倍，相对只把窗口边界移到 CPU 的对照为 **1.18 倍**。计入首帧后，两个加速比分别为 8.52 和 1.04。实际收益取决于 SDK 和设备负载，计时未开启额外的逐帧原生校验。
+
+[共用接口](docs/performance.md) · [点击精度、时延、内存开销与复现步骤](docs/results/v1.3/README.md)
+
+```bash
+python -m edgedive.grounding report docs/results/v1.3/desktop.csv
+```
+
 ## StarVLA v1.2 · 实际推理能快多少？
 
 在共享 A100 上，`--fast-vision graph` 将稳态平均推理耗时从 **258.7 ms 降到 129.2 ms**，相对原生为 2.00 倍，相对 v1.1 校准模式为 1.82 倍。把首次初始化算进 19 帧短序列后，`--fast-vision layout` 最快，相对原生为 1.67 倍。7 种模式各自的 577 组动作均与原生推理逐值一致。上述计时未开启额外的原生视觉校验，换用新输入时建议先加上 `--verify-vision`。

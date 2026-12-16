@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.3.0
+
+* Share the `VisionAgent` interface, seven fast vision modes, snapshot lifecycle and optional embedding verification across GUI-Actor and StarVLA. Native inference remains the default.
+* Support both masked and split Qwen2.5-VL SDPA implementations. Count the cached attention masks in snapshot memory. Add independent `gui` and `qwen` test environments.
+* Add a [GUI grounding benchmark](docs/results/v1.3/README.md) with a host-offset control, per-observation timings, pixel agreement and annotated target scoring. Recheck StarVLA on the same 577 observations as v1.2.
+
 ## v1.2.0
 
 * Add opt-in single-view StarVLA fast paths for cached SDPA layouts, calibrated dynamic window groups, measured cache cost prediction, fused Q/K rotary embedding and CUDA Graph replay. Native inference remains the default.
