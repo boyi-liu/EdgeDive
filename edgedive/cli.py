@@ -22,7 +22,11 @@ def main(argv=None):
     cmd.add_argument("--frames", type=int, default=60)
     cmd.add_argument("--size", type=int, default=224)
     cmd.add_argument("--seed", type=int, default=7)
-    cmd.add_argument("--backend", choices=("reference", "qwen", "mini"), default="reference")
+    cmd.add_argument(
+        "--backend",
+        choices=("reference", "qwen", "mini", "gui-actor", "starvla", "marker-gui", "marker-robot"),
+        default="reference",
+    )
     cmd.add_argument("--device", default="cpu", help="cpu, mps or cuda")
     cmd.add_argument("--model", help="local Qwen2.5-VL checkpoint directory")
     cmd.add_argument("--prompt", default="Describe the visible target in one sentence.")
@@ -65,6 +69,17 @@ def main(argv=None):
             backend = MiniVision(args.device, args.window_cache, args.seed)
         elif args.window_cache:
             parser.error("window cache requires mini or qwen")
+        elif args.backend in ("gui-actor", "starvla"):
+            from .agents import GUIActor, StarVLA
+
+            if not args.model:
+                parser.error("an agent requires --model with a local checkpoint")
+            cls = GUIActor if args.backend == "gui-actor" else StarVLA
+            backend = cls.load(args.model, args.device, args.prompt)
+        elif args.backend.startswith("marker-"):
+            from .agents import Marker
+
+            backend = Marker(robot=args.backend == "marker-robot")
         else:
             backend = Reference()
         weights = getattr(backend, "model", getattr(backend, "vision", None))

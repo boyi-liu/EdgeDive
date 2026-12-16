@@ -65,3 +65,12 @@ done
 ```
 
 This example simulates a 300 MB per-call charge for the lightweight reference backend. The budget is in decimal GB/s. Inspect `reasons`, `max_capture_gap_ms`, `dropped` and `p95_age_ms` together. A missing output is a skipped inference. Read the [accounting assumptions](docs/measurement.md#admission-policies) before interpreting a comparison.
+
+## GUI and robot adapters
+
+```bash
+edgedive bench --backend marker-gui --scenario gui --frames 16 --out runs/points
+edgedive bench --backend marker-robot --scenario robot --frames 16 --out runs/chunks
+```
+
+These two fixtures find the centroid of a red square. The first returns a point and the second returns a normalized image displacement. For trained policies see the [GUI-Actor and StarVLA guide](docs/agents.md). The adapters emit predictions to the caller. They have no desktop or hardware actuator.

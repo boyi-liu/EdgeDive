@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.4.0
+
+Added GUI-Actor and StarVLA integration adapters plus offline markers for output contract checks.
+
 ## v0.3.0
 
 Added four admission policies, logical-byte budgets, scene and gap overrides, and a reason for every dropped frame.
