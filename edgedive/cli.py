@@ -6,6 +6,7 @@ import json
 from . import __version__
 from .backends import Qwen, Reference
 from .replay import record
+from .schedule import Policy
 from .sources import synthetic, video
 
 
@@ -27,6 +28,19 @@ def main(argv=None):
     cmd.add_argument("--prompt", default="Describe the visible target in one sentence.")
     cmd.add_argument("--tokens", type=int, default=16)
     cmd.add_argument("--window-cache", action="store_true")
+    cmd.add_argument("--policy", choices=("fifo", "latest", "stride", "budget"), default="fifo")
+    cmd.add_argument("--stride", type=int, default=2)
+    cmd.add_argument(
+        "--bandwidth-gbps", type=float, default=1.0, help="logical GB/s budget (decimal bytes)"
+    )
+    cmd.add_argument(
+        "--pass-bytes",
+        type=int,
+        default=None,
+        help="set logical bytes per call instead of parameter bytes",
+    )
+    cmd.add_argument("--max-gap-ms", type=float, default=200.0)
+    cmd.add_argument("--event-threshold", type=float, default=0.08)
     args = parser.parse_args(argv)
     if min(args.frames, args.tokens) < 1:
         parser.error("frames and tokens must be positive")
@@ -53,6 +67,21 @@ def main(argv=None):
             parser.error("window cache requires mini or qwen")
         else:
             backend = Reference()
-        print(json.dumps(record(args.out, vars(args), backend, frames), indent=2))
+        weights = getattr(backend, "model", getattr(backend, "vision", None))
+        if args.pass_bytes is None:
+            args.pass_bytes = (
+                0
+                if weights is None
+                else sum(p.numel() * p.element_size() for p in weights.parameters())
+            )
+        policy = Policy(
+            args.policy,
+            args.bandwidth_gbps,
+            args.pass_bytes,
+            args.max_gap_ms,
+            args.stride,
+            args.event_threshold,
+        )
+        print(json.dumps(record(args.out, vars(args), backend, frames, policy), indent=2))
     except (ValueError, OSError, ImportError) as e:
         parser.error(str(e))

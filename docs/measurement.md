@@ -5,3 +5,16 @@ A frame captured at time `t` enters a single-server FIFO queue. Service starts a
 For each comparison keep the same hardware, power mode, dependency versions, model revision, precision, inputs, capture rate, prompt and token limit. Use a new output directory per run. Preserve raw traces, report repetitions and separate cold starts. On a shared accelerator record contention. Compare the same frame IDs for numerical correctness. Report missed events separately when frames are skipped.
 
 Decoded payload, logical tensor traffic, peak resident memory and hardware memory-controller traffic are different quantities. Use device counters to establish a bandwidth bottleneck. A server CUDA run cannot establish Apple GPU latency, energy use or unified-memory contention. Synthetic inputs are pipeline fixtures and cannot establish task accuracy.
+
+## Admission policies
+
+| Mode | Behavior |
+| --- | --- |
+| fifo | Preserve each input. |
+| stride | Keep every nth frame by index. |
+| latest | If a later frame has already arrived at dispatch, discard this one. |
+| budget | Start from latest, suppress exact repeats, and throttle small changes when there is outstanding byte debt. |
+
+A budget admission charges RGB size plus one logical parameter footprint by default. Override the parameter component with `--pass-bytes` from a calibration or to model repeated decoding. For the NumPy reference it defaults to zero. The balance drains by `elapsed_ms × bandwidth_gbps × 10^6` bytes. Large changes relative to the last admitted frame and a maximum capture gap override the budget and incur debt. This is a soft admission policy. Overload can still skip short events and exceed the gap. The change test compares exact RGB values, so camera noise can trigger extra work.
+
+These charges are a workload model. They omit activation traffic, actual cache hits, weight residency and scheduling scans. Hardware counters must be measured separately. The budget policy includes measured decision overhead in the virtual clock. A simulated lower bandwidth only changes admission, it does not throttle the GPU. Compare admitted ages alongside dropped frames, capture gaps and task accuracy. The policy does not change robot action queues or repeat old commands.

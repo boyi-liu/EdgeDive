@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.3.0
+
+Added four admission policies, logical-byte budgets, scene and gap overrides, and a reason for every dropped frame.
+
 ## v0.2.0
 
 Added single-snapshot window reuse before global attention, a small Qwen vision fixture and dense equivalence checks.

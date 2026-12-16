@@ -54,3 +54,14 @@ edgedive bench --backend mini --scenario gui --frames 16 --window-cache --out ru
 ```
 
 The mini backend runs a seeded, randomly initialized Qwen2.5 vision transformer. Use it for architecture and equivalence checks only. Use dimensions divisible by 16. Add `--window-cache` to a Qwen run to apply the same mechanism to trained weights. Compare with the same invocation without the flag. See [cache semantics](docs/cache.md).
+
+## Compare admission policies
+
+```bash
+for policy in fifo stride latest budget; do
+  edgedive bench --scenario robot --frames 120 --policy "$policy" \
+    --bandwidth-gbps 5 --pass-bytes 300000000 --out "runs/$policy"
+done
+```
+
+This example simulates a 300 MB per-call charge for the lightweight reference backend. The budget is in decimal GB/s. Inspect `reasons`, `max_capture_gap_ms`, `dropped` and `p95_age_ms` together. A missing output is a skipped inference. Read the [accounting assumptions](docs/measurement.md#admission-policies) before interpreting a comparison.
