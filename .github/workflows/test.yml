@@ -21,4 +21,5 @@ jobs:
       - run: python -m edgedive.counters --help
       - run: python -m edgedive.action_suite --help
       - run: python -m edgedive.performance --help
+      - run: python -m edgedive.latency docs/results/v1.2/latency.csv
       - run: python -m build
