@@ -49,6 +49,7 @@ def action_stats(ref, candidate):
         "fallbacks": counts["fallback"],
         "disabled_frames": sum(bool(m.get("disabled_reason")) for m in rows),
         "bucket_rows": rows[0].get("bucket_rows"),
+        "full_down_projection": rows[0].get("full_down_projection"),
     }
 
 

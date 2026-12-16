@@ -1,5 +1,7 @@
 """Calibrate a fixed token count for local attention and guard the visual boundary."""
 
+from contextlib import ExitStack
+
 import torch
 from torch.nn.functional import pad
 
@@ -35,6 +37,7 @@ class CalibratedWindowCache(WindowCache):
     def reset(self):
         super().reset()
         self.bucket = None
+        self.full_down_projection = False
         self.disabled_reason = None
 
     def _native(self, x, grid):
@@ -72,21 +75,38 @@ class CalibratedWindowCache(WindowCache):
         if extra:
             hidden = pad(hidden, (0, 0, 0, extra))
             positions = tuple(pad(p, (0, 0, 0, extra)) for p in positions)
+
+        def expand(module, inputs):
+            return (pad(inputs[0], (0, 0, 0, len(patches) - limit)),)
+
+        def trim(module, inputs, output):
+            return output[:limit]
+
         for i in range(self.boundary):
-            hidden = self.vision.blocks[i](hidden, cu_seqlens=ends, position_embeddings=positions)
+            block = self.vision.blocks[i]
+            # Some BF16 GEMM kernels differ only at the MLP output projection.
+            # Preserve its row count without expanding attention, gate or up.
+            with ExitStack() as hooks:
+                if self.full_down_projection:
+                    hooks.enter_context(block.mlp.down_proj.register_forward_pre_hook(expand))
+                    hooks.enter_context(block.mlp.down_proj.register_forward_hook(trim))
+                hidden = block(hidden, cu_seqlens=ends, position_embeddings=positions)
         return rows, hidden[: rows.numel()]
 
     def _calibrate(self, x, native_local):
         patches = self.vision.patch_embed(x)
-        limit = max(self.widths)
-        while limit < len(patches):
-            for window_ids in groups(self.widths, limit):
-                rows, result = self._run_group(patches, window_ids, limit)
-                if not torch.equal(result, native_local.index_select(0, rows)):
-                    break
-            else:
-                return limit
-            limit *= 2
+        for preserve_down in (False, True):
+            self.full_down_projection = preserve_down
+            limit = max(self.widths)
+            while limit < len(patches):
+                for window_ids in groups(self.widths, limit):
+                    rows, result = self._run_group(patches, window_ids, limit)
+                    if not torch.equal(result, native_local.index_select(0, rows)):
+                        break
+                else:
+                    return limit
+                limit *= 2
+        self.full_down_projection = False
         return None
 
     def _encode(self, x, grid_thw, signature, same, compared):
@@ -139,6 +159,7 @@ class CalibratedWindowCache(WindowCache):
             "windows": len(self.widths),
             "updated_windows": active,
             "bucket_rows": self.bucket,
+            "full_down_projection": self.full_down_projection,
             "total_rows": self.offsets[-1],
             "local_layers": self.boundary,
             "compared_bytes": compared,
