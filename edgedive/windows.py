@@ -13,10 +13,11 @@ def nbytes(t):
 
 
 class WindowCache:
-    def __init__(self, vision):
+    def __init__(self, vision, *, identical_only=False):
         self.vision = vision
         self.dense = vision.forward
         self.boundary = min(vision.fullatt_block_indexes)
+        self.identical_only = identical_only
         self.enabled = True
         self.reset()
 
@@ -47,12 +48,27 @@ class WindowCache:
         ):
             self.reset()
             return self.dense(x, grid_thw=grid_thw, **kwargs)
-        signature = (tuple(grid_thw.flatten().tolist()), x.dtype, x.device)
+        # A different autocast context can change the output for identical patches.
+        autocast = (
+            torch.get_autocast_dtype(x.device.type)
+            if torch.is_autocast_enabled(x.device.type)
+            else None
+        )
+        signature = (tuple(grid_thw.flatten().tolist()), x.dtype, x.device, autocast)
         same = self.signature == signature
         compared = nbytes(x) if same else 0
         if same and torch.equal(x, self.raw):
             self.metrics = self._stats("identical", 0, compared)
             return self.output.clone()
+
+        if self.identical_only:
+            # Keep the model's original execution path and matrix shapes for
+            # every changed frame, including the first. No local state needed.
+            output = self.dense(x, grid_thw=grid_thw)
+            self.raw, self.output = x.clone(), output.clone()
+            self.signature = signature
+            self.metrics = self._stats("dense", 0, compared)
+            return output
 
         if not same:
             self.reset()
@@ -124,6 +140,12 @@ class WindowCache:
         self.pos = (angles.cos(), angles.sin())
 
     def _stats(self, mode, active, compared):
+        if self.identical_only:
+            return {
+                "vision_mode": mode,
+                "snapshot_bytes": nbytes(self.raw) + nbytes(self.output),
+                "compared_bytes": compared,
+            }
         tensors = (
             self.raw,
             self.local,
@@ -172,7 +194,11 @@ class MiniVision:
         with torch.random.fork_rng(devices=[]):
             torch.random.default_generator.manual_seed(seed)
             self.vision = Qwen2_5_VisionTransformerPretrainedModel(cfg).eval().to(self.device)
-        self.cache = WindowCache(self.vision).install() if cache else None
+        self.cache = (
+            WindowCache(self.vision, identical_only=cache == "identical").install()
+            if cache
+            else None
+        )
 
     def tensor(self, rgb):
         h, w, _ = rgb.shape

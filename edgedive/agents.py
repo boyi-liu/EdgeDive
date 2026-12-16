@@ -68,7 +68,9 @@ class GUIActor:
         if cache:
             from .windows import WindowCache
 
-            instance.cache = WindowCache(model.visual).install()
+            instance.cache = WindowCache(
+                model.visual, identical_only=cache == "identical"
+            ).install()
         return instance
 
     def infer(self, rgb):
@@ -131,7 +133,7 @@ class StarVLA:
             tower = model.qwen_vl_interface.model.visual
             if not hasattr(tower, "get_window_index"):
                 raise ValueError("window reuse requires the Qwen2.5-VL vision encoder")
-            instance.cache = WindowCache(tower).install()
+            instance.cache = WindowCache(tower, identical_only=cache == "identical").install()
         return instance
 
     def predict(self, views, state=None):

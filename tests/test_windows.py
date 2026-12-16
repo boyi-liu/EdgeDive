@@ -52,6 +52,27 @@ class WindowTests(unittest.TestCase):
         encoder.cache.uninstall()
         self.assertEqual(encoder.infer(frame).output, update.output)
 
+    def test_identical_only_delegates_changes(self):
+        from unittest.mock import Mock
+
+        import torch
+
+        from edgedive.windows import MiniVision
+
+        cached = MiniVision(cache="identical")
+        dense = MiniVision()
+        cached.cache.dense = Mock(wraps=cached.cache.dense)
+        modes = []
+        with torch.inference_mode():
+            for frame in synthetic(8, size=96):
+                actual = cached.tensor(frame.rgb)
+                self.assertTrue(torch.equal(actual, dense.tensor(frame.rgb)))
+                modes.append(cached.cache.metrics["vision_mode"])
+                actual.zero_()
+        self.assertEqual(modes, ["dense", "identical", "identical", "identical"] * 2)
+        self.assertEqual(cached.cache.dense.call_count, 2)
+        self.assertIsNone(cached.cache.local)
+
     def test_cache_can_be_disabled(self):
         from edgedive.windows import MiniVision
 

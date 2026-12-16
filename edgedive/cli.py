@@ -30,10 +30,20 @@ def main(argv=None):
         default="reference",
     )
     cmd.add_argument("--device", default="cpu", help="cpu, mps or cuda")
-    cmd.add_argument("--model", help="local Qwen2.5-VL checkpoint directory")
+    cmd.add_argument("--model", help="local checkpoint directory or StarVLA checkpoint file")
     cmd.add_argument("--prompt", default="Describe the visible target in one sentence.")
     cmd.add_argument("--tokens", type=int, default=16)
-    cmd.add_argument("--window-cache", action="store_true")
+    reuse = cmd.add_mutually_exclusive_group()
+    reuse.add_argument(
+        "--identical-cache",
+        action="store_true",
+        help="reuse visual embeddings only for identical preprocessed inputs",
+    )
+    reuse.add_argument(
+        "--window-cache",
+        action="store_true",
+        help="experimental partial updates, may change numerical outputs",
+    )
     cmd.add_argument("--base-vlm", help="local StarVLA base model directory")
     cmd.add_argument("--policy", choices=("fifo", "latest", "stride", "budget"), default=None)
     cmd.add_argument("--stride", type=int, default=2)
@@ -55,6 +65,7 @@ def main(argv=None):
         help="retain one salient observation under budget scheduling",
     )
     args = parser.parse_args(argv)
+    cache = "identical" if args.identical_cache else args.window_cache
     args.policy = args.policy or ("latest" if args.live else "fifo")
     if args.live and args.policy not in ("budget", "latest"):
         parser.error("live mode supports latest or budget")
@@ -80,24 +91,22 @@ def main(argv=None):
         if args.backend == "qwen":
             if not args.model:
                 parser.error("qwen requires --model")
-            backend = Qwen(args.model, args.device, args.prompt, args.tokens, args.window_cache)
+            backend = Qwen(args.model, args.device, args.prompt, args.tokens, cache)
         elif args.backend == "mini":
             from .windows import MiniVision
 
-            backend = MiniVision(args.device, args.window_cache, args.seed)
+            backend = MiniVision(args.device, cache, args.seed)
         elif args.backend in ("gui-actor", "starvla"):
             from .agents import GUIActor, StarVLA
 
             if not args.model:
                 parser.error("an agent requires --model with a local checkpoint")
             if args.backend == "gui-actor":
-                backend = GUIActor.load(args.model, args.device, args.prompt, args.window_cache)
+                backend = GUIActor.load(args.model, args.device, args.prompt, cache)
             else:
-                backend = StarVLA.load(
-                    args.model, args.device, args.prompt, args.window_cache, args.base_vlm
-                )
-        elif args.window_cache:
-            parser.error("window cache requires a Qwen vision backend")
+                backend = StarVLA.load(args.model, args.device, args.prompt, cache, args.base_vlm)
+        elif cache:
+            parser.error("visual reuse requires a Qwen vision backend")
         elif args.backend.startswith("marker-"):
             from .agents import Marker
 

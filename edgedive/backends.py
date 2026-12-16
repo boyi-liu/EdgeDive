@@ -53,7 +53,9 @@ class Qwen:
         if cache:
             from .windows import WindowCache
 
-            self.cache = WindowCache(self.model.visual).install()
+            self.cache = WindowCache(
+                self.model.visual, identical_only=cache == "identical"
+            ).install()
         self.text = self.processor.apply_chat_template(
             [{"role": "user", "content": [{"type": "image"}, {"type": "text", "text": prompt}]}],
             tokenize=False,
