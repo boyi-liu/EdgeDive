@@ -1,6 +1,6 @@
 """Shared single-stream vision policies for RGB agents. Imports are CPU-only."""
 
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 
 FAST_MODES = ("layout", "dynamic", "predict", "fused", "combined", "graph", "auto")
 FUSED_MODES = ("fused", "combined", "graph", "auto")
@@ -45,7 +45,53 @@ def make_policy(tower, mode, *, verify=False):
         from .precision import CalibratedWindowCache
 
         return CalibratedWindowCache(tower, verify=mode == "guarded")
+    if mode == "host":
+        return HostBounds(tower)
     raise ValueError(f"unknown vision mode {mode}")
+
+
+class HostBounds:
+    """Diagnostic baseline for the 4.51 masked implementation. No cross-frame state."""
+
+    def __init__(self, tower):
+        from .fastops import attention_kind
+
+        if attention_kind(tower) != "masked":
+            raise ValueError("host bounds needs masked Qwen2.5-VL SDPA")
+        self.vision, self.dense = tower, tower.forward
+        self.reset()
+
+    def reset(self):
+        self.metrics = {}
+
+    def install(self):
+        self.vision.forward = self.forward
+        return self
+
+    def uninstall(self):
+        self.vision.forward = self.dense
+        self.reset()
+
+    def forward(self, *args, **kwargs):
+        # The upstream tower shares two boundary tensors across all blocks.
+        # Transfer each once per observation. Leave native mask construction intact.
+        bounds = {}
+
+        def move(module, inputs, options):
+            offsets = options["cu_seqlens"]
+            if offsets not in bounds:
+                bounds[offsets] = offsets.cpu()
+            options["cu_seqlens"] = bounds[offsets]
+            return inputs, options
+
+        with ExitStack() as hooks:
+            for block in self.vision.blocks:
+                hooks.enter_context(block.register_forward_pre_hook(move, with_kwargs=True))
+            result = self.dense(*args, **kwargs)
+        if not bounds:
+            raise ValueError("missing SDPA boundaries")
+        self.metrics = {"vision_mode": "host", "boundary_tensors": len(bounds)}
+        return result
 
 
 class VisionAgent:
