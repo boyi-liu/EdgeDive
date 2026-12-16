@@ -10,6 +10,7 @@ import json
 import math
 import threading
 import time
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -86,6 +87,7 @@ def infer_sequence(agent, frames, interval_s, probe=None):
     stop = threading.Event()
     ready = threading.Event()
     samples, errors, spans, predictions = [], [], [], []
+    modes = Counter()
 
     def worker():
         try:
@@ -114,6 +116,7 @@ def infer_sequence(agent, frames, interval_s, probe=None):
             result = agent.infer(frame.rgb)
             spans.append((start, time.perf_counter_ns()))
             predictions.append(result.output)
+            modes[result.metrics.get("vision_mode", "dense")] += 1
     finally:
         if probe:
             stop.set()
@@ -124,7 +127,7 @@ def infer_sequence(agent, frames, interval_s, probe=None):
         raise ValueError("no inference frames")
     service = [(end - start) / 1e6 for start, end in spans]
     selected = assign(samples, spans)
-    return predictions, service, selected, len(samples) - len(selected)
+    return predictions, service, selected, len(samples) - len(selected), dict(modes)
 
 
 def run(args):
@@ -195,7 +198,7 @@ def run(args):
                         time.sleep(interval)
                 else:
                     active = probe if condition == "concurrent" else None
-                    outputs, times, samples, excluded = infer_sequence(
+                    outputs, times, samples, excluded, modes = infer_sequence(
                         agent, frames(), interval, active
                     )
                     if reference is not None and outputs != reference:
@@ -203,6 +206,7 @@ def run(args):
                     reference = outputs
                     row.update(
                         frames=len(times),
+                        vision_modes=modes,
                         service_p50_ms=float(np.median(times)),
                         service_p95_ms=float(np.percentile(times, 95)),
                         excluded=excluded,

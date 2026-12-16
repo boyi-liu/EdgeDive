@@ -5,8 +5,10 @@ from pathlib import Path
 from subprocess import CompletedProcess
 from unittest.mock import patch
 
-from edgedive.bandwidth import ScaleProbe, assign, summarize, throughput
+from edgedive.agents import Marker
+from edgedive.bandwidth import ScaleProbe, assign, infer_sequence, summarize, throughput
 from edgedive.counters import METRICS, ProfileFrame, parse_raw, profile
+from edgedive.sources import synthetic
 
 RAW = (
     "==PROF== Collecting\n"
@@ -51,6 +53,7 @@ class CounterTests(unittest.TestCase):
 
     def test_permission_denied(self):
         def denied(cmd, **kwargs):
+            self.assertIn("--query-metrics", cmd)
             kwargs["stdout"].write("==ERROR== ERR_NVGPUCTRPERM")
             return CompletedProcess(cmd, 1)
 
@@ -64,8 +67,26 @@ class CounterTests(unittest.TestCase):
             for k in ("read_bytes", "write_bytes", "kernel_dram_gbps"):
                 self.assertIsNone(result[k])
 
+    def test_cuda_failure_is_distinct_from_counter_permissions(self):
+        def unsupported(cmd, **kwargs):
+            if "--query-metrics" in cmd:
+                return CompletedProcess(cmd, 0)
+            kwargs["stdout"].write("cudaGetDeviceCount() Error 36: API call is not supported")
+            return CompletedProcess(cmd, 1)
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("shutil.which", return_value="ncu"),
+            patch("subprocess.run", side_effect=unsupported),
+        ):
+            result = profile(Path(tmp) / "job", 1, ["--backend", "mini"])
+            self.assertEqual(result["status"], "cuda_api_unsupported")
+            self.assertIsNone(result["kernel_dram_gbps"])
+
     def test_profile_command(self):
         def collect(cmd, **kwargs):
+            if "--query-metrics" in cmd:
+                return CompletedProcess(cmd, 0)
             self.assertEqual(cmd[cmd.index("--profile-from-start") + 1], "off")
             self.assertEqual(cmd[cmd.index("--profile-frame") + 1], "2")
             self.assertEqual(cmd[cmd.index("--frames") + 1], "3")
@@ -105,6 +126,14 @@ class CounterTests(unittest.TestCase):
 
 
 class BandwidthTests(unittest.TestCase):
+    def test_foreground_without_probe(self):
+        model = Marker(robot=True)
+        model.cache = None
+        predictions, times, samples, excluded, modes = infer_sequence(model, synthetic(3), 0)
+        self.assertEqual(len(predictions), 3)
+        self.assertEqual(len(times), 3)
+        self.assertEqual((samples, excluded, modes), ([], 0, {"dense": 3}))
+
     def test_units_and_distribution(self):
         self.assertEqual(throughput(1_000_000, 1_000_000, 2), 1)
         stats = summarize([1, 3], 3_000_000)

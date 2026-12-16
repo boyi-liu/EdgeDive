@@ -123,6 +123,24 @@ def profile(root, frame, args):
     sections = Path("/usr/lib/nsight-compute/sections")
     if profiler == "/usr/bin/ncu" and sections.is_dir():
         cmd += ["--section-folder", str(sections)]
+    # A restricted driver can reject even metric enumeration. Check before
+    # injecting the profiler into Python or loading a multi-GB checkpoint.
+    env = dict(os.environ, LC_ALL="C")
+    query = cmd + [
+        "--query-metrics",
+        "--devices",
+        "0",
+        "--query-metrics-mode",
+        "suffix",
+        "--metrics",
+        ",".join(m.removesuffix(".sum") for m in METRICS),
+    ]
+    (root / "query.json").write_text(json.dumps(query, indent=2) + "\n")
+    query_log = root / "query.log"
+    with query_log.open("w") as f:
+        subprocess.run(query, stdout=f, stderr=subprocess.STDOUT, env=env, check=False)
+    if "ERR_NVGPUCTRPERM" in query_log.read_text(errors="replace"):
+        return unavailable("permission_denied")
     cmd += [
         "--profile-from-start",
         "off",
@@ -159,13 +177,13 @@ def profile(root, frame, args):
     ]
     (root / "command.json").write_text(json.dumps(cmd, indent=2) + "\n")
     with log.open("w") as f:
-        p = subprocess.run(
-            cmd, stdout=f, stderr=subprocess.STDOUT, env=dict(os.environ, LC_ALL="C"), check=False
-        )
+        p = subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT, env=env, check=False)
     text = raw.read_text(errors="replace") if raw.exists() else ""
     logs = log.read_text(errors="replace")
     if "ERR_NVGPUCTRPERM" in text or "ERR_NVGPUCTRPERM" in logs:
         return unavailable("permission_denied")
+    if "cudaGetDeviceCount" in logs and "Error 36:" in logs:
+        return unavailable("cuda_api_unsupported")
     if p.returncode or "==ERROR==" in logs or not (root / "target/summary.json").is_file():
         return unavailable("profile_failed")
     try:
