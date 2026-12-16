@@ -1,0 +1,3 @@
+include README.zh-CN.md CHANGELOG.md CONTRIBUTING.md
+recursive-include docs *.md *.csv
+recursive-include tests *.py

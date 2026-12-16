@@ -1,76 +1,76 @@
 # EdgeDive
 
-[![test](https://github.com/boyi-liu/EdgeDive/actions/workflows/test.yml/badge.svg)](https://github.com/boyi-liu/EdgeDive/actions/workflows/test.yml)
-[![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Core tests](https://github.com/boyi-liu/EdgeDive/actions/workflows/test.yml/badge.svg)](https://github.com/boyi-liu/EdgeDive/actions/workflows/test.yml)
+[![Vision tests](https://github.com/boyi-liu/EdgeDive/actions/workflows/vision.yml/badge.svg)](https://github.com/boyi-liu/EdgeDive/actions/workflows/vision.yml)
+[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[简体中文](README.zh-CN.md) · [Results](docs/results/README.md) · [Releases](https://github.com/boyi-liu/EdgeDive/releases)
 
-**How old is the observation when an agent finishes its decision?** EdgeDive replays RGB streams at a specified capture rate, measures inference, and keeps the queueing delay visible. The initial target is a shared-memory edge device. A CUDA server is useful for checking the algorithms separately.
+**How old is the image by the time an agent makes a decision?** EdgeDive is a Python runtime and benchmark for streaming visual inference on memory-constrained devices. It lets you control which frames reach the model, reuse visual features and check whether predictions change.
 
-## Quick start
+A desktop agent and a robot policy can share the same RGB input, scheduler, vision cache and trace format. The adapters return predictions only.
 
-Use Python 3.10 or newer in a virtual environment.
+```text
+RGB stream  →  bounded queue  →  frame selection  →  vision encoder  →  text / point / action chunk
+                latest + event    byte budget         optional reuse
+```
+
+## Run without weights
+
+Use Python 3.10+ in a virtual environment. The core depends only on NumPy.
 
 ```bash
 git clone https://github.com/boyi-liu/EdgeDive.git
 cd EdgeDive
 python -m pip install -e .
-edgedive bench --scenario gui --frames 60 --out runs/first
+edgedive bench --scenario gui --backend marker-gui --frames 16 --out runs/points
+edgedive bench --scenario robot --live --policy budget --pass-bytes 300000000 \
+  --bandwidth-gbps 5 --frames 60 --out runs/live
 ```
 
-This smoke test uses a generated RGB stream and a channel mean. It checks the measurement pipeline. For real inference with a local Qwen2.5-VL checkpoint and a video, use the optional dependencies.
+The first command locates a synthetic red square. The second paces a 30 FPS stream and charges the reference backend 300 MB per admitted call plus RGB bytes. The budget is a scheduling model in decimal GB/s. It does not measure DRAM bandwidth.
+
+Each run creates a new directory with `config.json`, `frames.jsonl` and `summary.json`. Read `p95_age_ms` together with `processed`, `dropped` and `max_capture_gap_ms`. A model can deliver fresh observations while missing a short event.
+
+## Compare visual reuse
 
 ```bash
 python -m pip install -e '.[qwen,video]'
-edgedive bench --video sample.mp4 --backend qwen --model ./checkpoints/Qwen2.5-VL-3B-Instruct \
-  --device cuda --frames 30 --tokens 8 --out runs/qwen
+edgedive bench --backend mini --scenario gui --size 224 --frames 16 \
+  --window-cache --out runs/mini
 ```
 
-The model receives one RGB observation per request. It uses local safetensors, greedy decoding and no conversation history. Set a suitable device and image resolution for the available memory. Prompts and outputs may contain private data. Keep runs local.
+The mini backend is a small, randomly initialized Qwen2.5 vision transformer for checking the algorithm. It runs on CPU by default. Use `--device mps` on an Apple GPU or `--device cuda` on NVIDIA. For a trained model, point `QWEN` to local Qwen2.5-VL-3B-Instruct weights and supply a video.
 
-## Reading a run
+```bash
+edgedive bench --video sample.mp4 --backend qwen --model "$QWEN" \
+  --device cuda --frames 30 --tokens 8 --out runs/dense
+edgedive bench --video sample.mp4 --backend qwen --model "$QWEN" \
+  --device cuda --frames 30 --tokens 8 --identical-cache --out runs/reuse
+```
 
-* `config.json` records the runtime, input parameters and backend.
-* `frames.jsonl` contains frame index, capture time, service start, measured inference duration, age at completion and output.
-* `summary.json` reports median and P95 latency. Input bytes count decoded RGB payload only.
-
-Replay uses a virtual capture clock. Frame arrival times follow the declared FPS or the file's nominal FPS. The inference call includes preprocessing and host-visible results. File decoding, model loading and trace I/O are excluded. Cold first inference is included. A long queue increases observation age even at a stable service time. See [measurement protocol](docs/measurement.md).
-
-## Roadmap
-
-| Version | Capability |
+| Control | Effect |
 | --- | --- |
-| v0.1 | Timestamped replay, Qwen2.5-VL baseline and per-frame traces |
-| v0.2 | Incremental visual encoding and cache accounting |
-| v0.3 | Bandwidth and freshness scheduling |
-| v0.4 | GUI and robot observation adapters |
-| v1.0 | Portable live runtime and release validation |
+| `--live` | Pace file or fixture playback, or read an explicitly selected `--camera 0`. Keep one pending image. |
+| `--policy` | Compare FIFO, stride, latest and budget offline. Live mode supports latest and budget. |
+| `--event-hold-ms 250` | Under budget scheduling, reserve one additional slot for a short scene change. |
+| `--identical-cache` | Reuse the visual embedding only on identical preprocessed inputs. |
+| `--window-cache` | Experimentally refresh changed windows before global attention. Numerical differences can propagate into actions. |
 
-Run `python -m unittest discover -v` from this checkout. EdgeDive code uses the [MIT license](LICENSE). External model weights and datasets retain their own terms.
+Without `--live`, replay uses a virtual capture clock and measured inference durations. Each request uses one image. Check [measurement details](docs/measurement.md), [cache behavior](docs/cache.md) and [GUI-Actor and StarVLA setup](docs/agents.md) before comparing runs.
 
-## Try local window reuse
+## Initial observations
 
-```bash
-python -m pip install -e '.[qwen]'
-edgedive bench --backend mini --scenario gui --frames 16 --window-cache --out runs/windows
-```
+Qwen2.5-VL-3B-Instruct, 320×320 synthetic inputs, FIFO, shared A100, three runs of 16 frames each. Each time is the median of the three per-run median service times. The window mode also reuses complete embeddings for repeated frames.
 
-The mini backend runs a seeded, randomly initialized Qwen2.5 vision transformer. Use it for architecture and equivalence checks only. Use dimensions divisible by 16. Add `--window-cache` to a Qwen run to apply the same mechanism to trained weights. Compare with the same invocation without the flag. See [cache semantics](docs/cache.md).
+| Stream | Dense | Window cache | Matching short answers |
+| --- | ---: | ---: | ---: |
+| Sparse UI changes | 271.82 ms | 153.73 ms | 48/48 |
+| Continuous motion | 282.26 ms | 252.07 ms | 48/48 |
 
-## Compare admission policies
+**Check downstream predictions.** Partial window updates preserved the eight GUI click pixels in a separate check but changed seven of eight StarVLA action chunks. The [evaluation and CSVs](docs/results/README.md) also cover short events and concurrent video conversion. Shared GPU load varied too much to isolate bandwidth contention. Apple GPU validation covers functionality only.
 
-```bash
-for policy in fifo stride latest budget; do
-  edgedive bench --scenario robot --frames 120 --policy "$policy" \
-    --bandwidth-gbps 5 --pass-bytes 300000000 --out "runs/$policy"
-done
-```
+## Development
 
-This example simulates a 300 MB per-call charge for the lightweight reference backend. The budget is in decimal GB/s. Inspect `reasons`, `max_capture_gap_ms`, `dropped` and `p95_age_ms` together. A missing output is a skipped inference. Read the [accounting assumptions](docs/measurement.md#admission-policies) before interpreting a comparison.
+Run `python -m unittest discover -v` after installing the relevant extras. See [contributing](CONTRIBUTING.md) and the [changelog](CHANGELOG.md). Current priorities are device-level bandwidth measurements, real recorded streams and evaluation of downstream task quality.
 
-## GUI and robot adapters
-
-```bash
-edgedive bench --backend marker-gui --scenario gui --frames 16 --out runs/points
-edgedive bench --backend marker-robot --scenario robot --frames 16 --out runs/chunks
-```
-
-These two fixtures find the centroid of a red square. The first returns a point and the second returns a normalized image displacement. For trained policies see the [GUI-Actor and StarVLA guide](docs/agents.md). The adapters emit predictions to the caller. They have no desktop or hardware actuator.
+EdgeDive code is [MIT licensed](LICENSE). External checkpoints and datasets retain their own terms. Prompts, screenshots and predictions may be sensitive. Keep raw runs local.

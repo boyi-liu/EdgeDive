@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0
+
+* Run a bounded live producer with files, fixtures or an explicitly selected camera. Optionally retain one short visual event.
+* Use identical-input reuse or experimental window updates on Qwen2.5-VL, GUI-Actor and StarVLA Qwen-OFT. Keep the full patch projection shape to reduce numerical drift on CUDA.
+* Compare matched point and action traces. The [A100 evaluation](docs/results/README.md) reports both the observed latency changes and the downstream differences with window reuse.
+* Reproduce window and scheduling sweeps, concurrent video conversion and event retention checks. Add CPU vision tests to CI.
+
 ## v0.4.0
 
 Added GUI-Actor and StarVLA integration adapters plus offline markers for output contract checks.
