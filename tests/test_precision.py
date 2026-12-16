@@ -103,3 +103,33 @@ class PrecisionTests(unittest.TestCase):
             metrics = model.infer(x).metrics
         self.assertIsNone(metrics["verified"])
         self.assertEqual(metrics["vision_mode"], "partial")
+
+    def test_projection_shape_and_hook_cleanup(self):
+        import torch
+
+        model = self.encoder()
+        cache = model.cache
+        x = np.zeros((96, 96, 3), dtype=np.uint8)
+        model.infer(x)
+        cache.full_down_projection = True
+        projection = model.vision.blocks[0].mlp.down_proj
+        seen = []
+        original = projection.forward
+
+        def observe(hidden):
+            seen.append(len(hidden))
+            return original(hidden)
+
+        with torch.inference_mode(), patch.object(projection, "forward", side_effect=observe):
+            patches = model.vision.patch_embed(cache.raw)
+            rows, value = cache._run_group(patches, [3], 64)
+            self.assertEqual(seen, [144])
+            self.assertEqual(len(rows), 16)
+            self.assertTrue(torch.equal(value, cache.local.index_select(0, rows)))
+            with (
+                patch.object(projection, "forward", side_effect=RuntimeError("interrupted")),
+                self.assertRaisesRegex(RuntimeError, "interrupted"),
+            ):
+                cache._run_group(patches, [3], 64)
+            self.assertEqual(len(projection(torch.zeros(7, projection.in_features))), 7)
+            self.assertEqual(seen, [144, 7])
