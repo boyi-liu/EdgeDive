@@ -34,6 +34,7 @@ def main(argv=None):
     cmd.add_argument("--prompt", default="Describe the visible target in one sentence.")
     cmd.add_argument("--tokens", type=int, default=16)
     cmd.add_argument("--window-cache", action="store_true")
+    cmd.add_argument("--base-vlm", help="local StarVLA base model directory")
     cmd.add_argument("--policy", choices=("fifo", "latest", "stride", "budget"), default=None)
     cmd.add_argument("--stride", type=int, default=2)
     cmd.add_argument(
@@ -59,6 +60,8 @@ def main(argv=None):
         parser.error("live mode supports latest or budget")
     if args.camera is not None and (not args.live or args.camera < 0 or args.fps is not None):
         parser.error("choose --live with a nonnegative camera index and no FPS override")
+    if args.base_vlm and args.backend != "starvla":
+        parser.error("--base-vlm applies to StarVLA only")
     if min(args.frames, args.tokens) < 1:
         parser.error("frames and tokens must be positive")
     try:
@@ -82,15 +85,19 @@ def main(argv=None):
             from .windows import MiniVision
 
             backend = MiniVision(args.device, args.window_cache, args.seed)
-        elif args.window_cache:
-            parser.error("window cache requires mini or qwen")
         elif args.backend in ("gui-actor", "starvla"):
             from .agents import GUIActor, StarVLA
 
             if not args.model:
                 parser.error("an agent requires --model with a local checkpoint")
-            cls = GUIActor if args.backend == "gui-actor" else StarVLA
-            backend = cls.load(args.model, args.device, args.prompt)
+            if args.backend == "gui-actor":
+                backend = GUIActor.load(args.model, args.device, args.prompt, args.window_cache)
+            else:
+                backend = StarVLA.load(
+                    args.model, args.device, args.prompt, args.window_cache, args.base_vlm
+                )
+        elif args.window_cache:
+            parser.error("window cache requires a Qwen vision backend")
         elif args.backend.startswith("marker-"):
             from .agents import Marker
 

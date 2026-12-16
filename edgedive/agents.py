@@ -45,9 +45,10 @@ class GUIActor:
         self.processor = processor
         self.inference = inference
         self.prompt = prompt
+        self.cache = None
 
     @classmethod
-    def load(cls, checkpoint, device, prompt):
+    def load(cls, checkpoint, device, prompt, cache=False):
         import torch
         from gui_actor.inference import inference
         from gui_actor.modeling_qwen25vl import Qwen2_5_VLForConditionalGenerationWithPointer
@@ -61,7 +62,14 @@ class GUIActor:
             use_safetensors=True,
             attn_implementation="sdpa",
         )
-        return cls(model.eval().to(device), processor, torch.inference_mode()(inference), prompt)
+        instance = cls(
+            model.eval().to(device), processor, torch.inference_mode()(inference), prompt
+        )
+        if cache:
+            from .windows import WindowCache
+
+            instance.cache = WindowCache(model.visual).install()
+        return instance
 
     def infer(self, rgb):
         from PIL import Image
@@ -92,7 +100,10 @@ class GUIActor:
             use_placeholder=True,
             topk=1,
         )
-        return point_result(result["topk_points"], rgb.shape)
+        point = point_result(result["topk_points"], rgb.shape)
+        if self.cache:
+            point.metrics.update(self.cache.metrics)
+        return point
 
 
 class StarVLA:
@@ -103,13 +114,25 @@ class StarVLA:
     def __init__(self, model, prompt):
         self.model = model
         self.prompt = prompt
+        self.cache = None
 
     @classmethod
-    def load(cls, checkpoint, device, prompt):
+    def load(cls, checkpoint, device, prompt, cache=False, base_vlm=None):
         from starVLA.model.framework.base_framework import baseframework
 
-        model = baseframework.from_pretrained(checkpoint).to(device).eval()
-        return cls(model, prompt)
+        options = {}
+        if base_vlm is not None:
+            options["config_overrides"] = [f"framework.qwenvl.base_vlm={base_vlm}"]
+        model = baseframework.from_pretrained(checkpoint, **options).to(device).eval()
+        instance = cls(model, prompt)
+        if cache:
+            from .windows import WindowCache
+
+            tower = model.qwen_vl_interface.model.visual
+            if not hasattr(tower, "get_window_index"):
+                raise ValueError("window reuse requires the Qwen2.5-VL vision encoder")
+            instance.cache = WindowCache(tower).install()
+        return instance
 
     def predict(self, views, state=None):
         from PIL import Image
@@ -117,7 +140,10 @@ class StarVLA:
         sample = {"lang": self.prompt, "image": [Image.fromarray(im) for im in views]}
         if state is not None:
             sample["state"] = state
-        return chunk_result(self.model.predict_action(examples=[sample]))
+        result = chunk_result(self.model.predict_action(examples=[sample]))
+        if self.cache:
+            result.metrics.update(self.cache.metrics)
+        return result
 
     def infer(self, rgb):
         return self.predict([rgb])
