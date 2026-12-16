@@ -16,3 +16,20 @@ class SuiteTests(unittest.TestCase):
         self.assertEqual(len(matrix), 40)
         self.assertEqual(len({(name, mode, cache) for name, mode, cache, _, _ in matrix}), 40)
         self.assertTrue(all(next(source).index == 0 for *_, source in matrix))
+
+    def test_background(self):
+        from edgedive.backends import Reference
+        from edgedive.contention import rate_order, sample
+
+        self.assertEqual(sorted(rate_order(2)), [0, 5, 15, 30, 60])
+        x = np.zeros((4, 4, 3), dtype=np.uint8)
+        times, actual = sample(Reference(), x, 0, 2, None)
+        self.assertEqual(actual, 0)
+        self.assertEqual(len(times), 2)
+
+        def bad():
+            raise RuntimeError("failed conversion")
+
+        self.assertRaisesRegex(
+            RuntimeError, "failed conversion", sample, Reference(), x, 30, 2, bad
+        )
