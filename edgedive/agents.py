@@ -4,6 +4,8 @@ import numpy as np
 
 from .backends import Result
 
+FAST_MODES = ("layout", "dynamic", "predict", "fused", "combined", "graph", "auto")
+
 
 def point_result(points, shape):
     """Convert normalized model coordinates to bounded image pixel indices."""
@@ -119,7 +121,27 @@ class StarVLA:
         self.cache = None
 
     @classmethod
-    def load(cls, checkpoint, device, prompt, cache=False, base_vlm=None):
+    def load(
+        cls,
+        checkpoint,
+        device,
+        prompt,
+        cache=False,
+        base_vlm=None,
+        *,
+        fast_vision=None,
+        verify_vision=False,
+    ):
+        if fast_vision is not None:
+            if fast_vision not in FAST_MODES or cache:
+                raise ValueError("choose one StarVLA vision mode")
+            if fast_vision in ("fused", "combined", "graph", "auto") and not str(device).startswith(
+                "cuda"
+            ):
+                raise ValueError("fused vision requires CUDA and Triton")
+        elif verify_vision:
+            raise ValueError("verification requires a fast vision mode")
+
         from starVLA.model.framework.base_framework import baseframework
 
         options = {}
@@ -127,14 +149,18 @@ class StarVLA:
             options["config_overrides"] = [f"framework.qwenvl.base_vlm={base_vlm}"]
         model = baseframework.from_pretrained(checkpoint, **options).to(device).eval()
         instance = cls(model, prompt)
-        if cache:
+        if cache or fast_vision:
             from .precision import CalibratedWindowCache
             from .windows import WindowCache
 
             tower = model.qwen_vl_interface.model.visual
             if not hasattr(tower, "get_window_index"):
                 raise ValueError("window reuse requires the Qwen2.5-VL vision encoder")
-            if cache == "identical":
+            if fast_vision:
+                from .fast import FastVision
+
+                instance.cache = FastVision(tower, fast_vision, verify=verify_vision).install()
+            elif cache == "identical":
                 instance.cache = WindowCache(tower, identical_only=True).install()
             else:
                 instance.cache = CalibratedWindowCache(

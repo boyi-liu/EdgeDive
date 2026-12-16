@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 
 from . import __version__
-from .agents import StarVLA
+from .agents import FAST_MODES, StarVLA
 from .sources import synthetic, video
 
 
@@ -83,6 +83,15 @@ def trial(agent, frames, modes, repeat, directory, verify):
                 ref = paired["native"][2].output["actions"]
                 for name, (position, elapsed, result) in paired.items():
                     m = result.metrics
+                    if name != "native" and "vision_mode" not in m:
+                        raise ValueError(f"{name} did not run the single-view vision path")
+                    if (
+                        verify
+                        and name in FAST_MODES
+                        and m["vision_mode"] in ("partial", "refresh")
+                        and m.get("verified") is not True
+                    ):
+                        raise ValueError(f"{name} skipped verification")
                     actions = result.output["actions"]
                     record = {
                         "frame": frame.index,
@@ -172,8 +181,6 @@ def run(args):
 
 
 def main():
-    from .fast import MODES
-
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--out", required=True)
     cli.add_argument("--model", required=True)
@@ -183,9 +190,11 @@ def main():
     cli.add_argument("--frames", type=int, default=17)
     cli.add_argument("--clip-limit", type=int, help="optional separate limit for each video")
     cli.add_argument("--repeats", type=int, default=3)
-    cli.add_argument("--modes", nargs="+", choices=("v11", *MODES), default=["v11", *MODES])
     cli.add_argument(
-        "--verify", action="store_true", help="also execute native vision for each optimized update"
+        "--modes", nargs="+", choices=("v11", *FAST_MODES), default=["v11", *FAST_MODES]
+    )
+    cli.add_argument(
+        "--verify", action="store_true", help="also check every v1.2 update against native vision"
     )
     args = cli.parse_args()
     if (

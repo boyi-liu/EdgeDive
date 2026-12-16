@@ -4,6 +4,7 @@ import argparse
 import json
 
 from . import __version__
+from .agents import FAST_MODES
 from .backends import Qwen, Reference
 from .replay import record
 from .schedule import Policy
@@ -52,6 +53,16 @@ def main(argv=None):
         action="store_true",
         help="StarVLA only, calibrate once per layout and skip per-update verification",
     )
+    reuse.add_argument(
+        "--fast-vision",
+        choices=FAST_MODES,
+        help="opt in to calibrated StarVLA SDPA acceleration, see docs/performance.md",
+    )
+    cmd.add_argument(
+        "--verify-vision",
+        action="store_true",
+        help="check each fast update against native vision and fall back on mismatch",
+    )
     cmd.add_argument("--base-vlm", help="local StarVLA base model directory")
     cmd.add_argument("--policy", choices=("fifo", "latest", "stride", "budget"), default=None)
     cmd.add_argument("--stride", type=int, default=2)
@@ -73,6 +84,10 @@ def main(argv=None):
         help="retain one salient observation under budget scheduling",
     )
     args = parser.parse_args(argv)
+    if args.fast_vision and args.backend != "starvla":
+        parser.error("--fast-vision requires StarVLA")
+    if args.verify_vision and not args.fast_vision:
+        parser.error("--verify-vision requires --fast-vision")
     cache = "identical" if args.identical_cache else args.window_cache
     if args.calibrated_cache:
         if args.backend != "starvla":
@@ -124,7 +139,15 @@ def main(argv=None):
             if args.backend == "gui-actor":
                 backend = GUIActor.load(args.model, args.device, args.prompt, cache)
             else:
-                backend = StarVLA.load(args.model, args.device, args.prompt, cache, args.base_vlm)
+                backend = StarVLA.load(
+                    args.model,
+                    args.device,
+                    args.prompt,
+                    cache,
+                    args.base_vlm,
+                    fast_vision=args.fast_vision,
+                    verify_vision=args.verify_vision,
+                )
         elif cache:
             parser.error("visual reuse requires a Qwen vision backend")
         elif args.backend.startswith("marker-"):

@@ -7,10 +7,9 @@ from dataclasses import dataclass
 import torch
 from torch.nn.functional import pad
 
+from .agents import FAST_MODES
 from .fastops import Replay, blocks
 from .precision import CalibratedWindowCache, groups
-
-MODES = ("layout", "dynamic", "predict", "fused", "combined", "graph", "auto")
 
 
 @dataclass(frozen=True)
@@ -54,7 +53,7 @@ class FastVision(CalibratedWindowCache):
     """One frozen encoder and one serial stream. Every new grid is checked natively."""
 
     def __init__(self, vision, mode, *, verify=False):
-        if mode not in MODES:
+        if mode not in FAST_MODES:
             raise ValueError("unknown vision optimization")
         if any(b.attn.config._attn_implementation != "sdpa" for b in vision.blocks):
             raise ValueError("fast vision requires Qwen2.5-VL with SDPA")
