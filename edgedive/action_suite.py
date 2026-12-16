@@ -57,9 +57,6 @@ def run(args):
     import torch
     import transformers
 
-    from .precision import CalibratedWindowCache
-    from .windows import WindowCache
-
     root = Path(args.out)
     root.mkdir(parents=True, exist_ok=False)
     config = {
@@ -74,7 +71,6 @@ def run(args):
     (root / "environment.json").write_text(json.dumps(config, indent=2) + "\n")
     prompt = "Pick up the red block."
     agent = StarVLA.load(args.model, "cuda", prompt, base_vlm=args.base_vlm)
-    tower = agent.model.qwen_vl_interface.model.visual
     agent.infer(next(synthetic(1, size=320)).rgb)
     cases = [(f"motion-{seed}", prompt, seed, None) for seed in args.seeds]
     cases.extend((f"clip-{i}", text, None, path) for i, (path, text) in enumerate(args.clip))
@@ -87,11 +83,7 @@ def run(args):
             outputs, timing, digests = {}, {}, {}
             offset = i % len(modes)
             for mode in modes[offset:] + modes[:offset]:
-                agent.cache = None
-                if mode == "legacy":
-                    agent.cache = WindowCache(tower).install()
-                elif mode != "dense":
-                    agent.cache = CalibratedWindowCache(tower, verify=mode == "guarded").install()
+                agent.configure_vision("native" if mode == "dense" else mode)
                 folder = root / name / mode
                 frames = (
                     video(clip, args.clip_limit)
@@ -107,8 +99,7 @@ def run(args):
                         fingerprint(frames, digest),
                     )
                 finally:
-                    if agent.cache:
-                        agent.cache.uninstall()
+                    agent.configure_vision()
                 digests[mode] = digest.hexdigest()
                 outputs[mode] = [
                     json.loads(s) for s in (folder / "frames.jsonl").read_text().splitlines()

@@ -11,8 +11,9 @@ from pathlib import Path
 import numpy as np
 
 from . import __version__
-from .agents import FAST_MODES, StarVLA
+from .agents import StarVLA
 from .sources import synthetic, video
+from .vision import FAST_MODES, variants
 
 
 def order(modes, frame, repeat):
@@ -52,70 +53,56 @@ def summary(records):
 
 
 def trial(agent, frames, modes, repeat, directory, verify):
-    from .fast import FastVision
-    from .precision import CalibratedWindowCache
-
     directory.mkdir(parents=True, exist_ok=False)
-    tower = agent.model.qwen_vl_interface.model.visual
-    original = tower.forward
-    # All wrappers bind the same native function before any is installed.
-    variants = {"native": None}
-    for name in modes:
-        if name == "v11":
-            variants[name] = CalibratedWindowCache(tower, verify=False)
-        elif name != "native":
-            variants[name] = FastVision(tower, name, verify=verify)
     digest = hashlib.sha256()
     rows = {k: [] for k in modes}
-    try:
-        with (directory / "frames.jsonl").open("w") as trace:
-            for frame in frames:
-                digest.update(str(frame.rgb.shape).encode())
-                digest.update(frame.rgb.tobytes())
-                paired = {}
-                for position, name in enumerate(order(modes, frame.index, repeat)):
-                    agent.cache = variants[name]
-                    tower.forward = agent.cache.forward if agent.cache else original
-                    start = time.perf_counter_ns()
-                    result = agent.infer(frame.rgb)
-                    elapsed = (time.perf_counter_ns() - start) / 1e6
-                    paired[name] = (position, elapsed, result)
-                ref = paired["native"][2].output["actions"]
-                for name, (position, elapsed, result) in paired.items():
-                    m = result.metrics
-                    if name != "native" and "vision_mode" not in m:
-                        raise ValueError(f"{name} did not run the single-view vision path")
-                    if (
-                        verify
-                        and name in FAST_MODES
-                        and m["vision_mode"] in ("partial", "refresh")
-                        and m.get("verified") is not True
-                    ):
-                        raise ValueError(f"{name} skipped verification")
-                    actions = result.output["actions"]
-                    record = {
-                        "frame": frame.index,
-                        "position": position,
-                        "ms": elapsed,
-                        "path": m.get("vision_mode", "dense"),
-                        "decision": m.get("decision", ""),
-                        "bucket": m.get("bucket_rows"),
-                        "verified": m.get("verified"),
-                        "disabled": m.get("disabled_reason"),
-                        "max_abs": error(ref, actions),
-                    }
-                    rows[name].append(record)
-                    trace.write(
-                        json.dumps(
-                            {**record, "mode": name, "actions": actions, "metrics": m},
-                            allow_nan=False,
-                        )
-                        + "\n"
+    with (
+        variants(agent, modes, verify=verify) as activate,
+        (directory / "frames.jsonl").open("w") as trace,
+    ):
+        for frame in frames:
+            digest.update(str(frame.rgb.shape).encode())
+            digest.update(frame.rgb.tobytes())
+            paired = {}
+            for position, name in enumerate(order(modes, frame.index, repeat)):
+                activate(name)
+                start = time.perf_counter_ns()
+                result = agent.infer(frame.rgb)
+                elapsed = (time.perf_counter_ns() - start) / 1e6
+                paired[name] = (position, elapsed, result)
+            ref = paired["native"][2].output["actions"]
+            for name, (position, elapsed, result) in paired.items():
+                m = result.metrics
+                if name != "native" and "vision_mode" not in m:
+                    raise ValueError(f"{name} did not run the single-view vision path")
+                if (
+                    verify
+                    and name in FAST_MODES
+                    and m["vision_mode"] in ("partial", "refresh")
+                    and m.get("verified") is not True
+                ):
+                    raise ValueError(f"{name} skipped verification")
+                actions = result.output["actions"]
+                record = {
+                    "frame": frame.index,
+                    "position": position,
+                    "ms": elapsed,
+                    "path": m.get("vision_mode", "dense"),
+                    "decision": m.get("decision", ""),
+                    "bucket": m.get("bucket_rows"),
+                    "verified": m.get("verified"),
+                    "disabled": m.get("disabled_reason"),
+                    "max_abs": error(ref, actions),
+                }
+                rows[name].append(record)
+                trace.write(
+                    json.dumps(
+                        {**record, "mode": name, "actions": actions, "metrics": m},
+                        allow_nan=False,
                     )
-                trace.flush()
-    finally:
-        tower.forward = original
-        agent.cache = None
+                    + "\n"
+                )
+            trace.flush()
     return [dict(mode=name, **summary(rows[name]), rgb_sha256=digest.hexdigest()) for name in modes]
 
 

@@ -3,8 +3,7 @@
 import numpy as np
 
 from .backends import Result
-
-FAST_MODES = ("layout", "dynamic", "predict", "fused", "combined", "graph", "auto")
+from .vision import VisionAgent, resolve
 
 
 def point_result(points, shape):
@@ -37,7 +36,7 @@ def chunk_result(prediction):
     )
 
 
-class GUIActor:
+class GUIActor(VisionAgent):
     """Use an installed GUI-Actor checkout and its own Transformers environment."""
 
     name = "gui-actor-qwen2.5"
@@ -49,8 +48,16 @@ class GUIActor:
         self.prompt = prompt
         self.cache = None
 
+    @property
+    def vision_tower(self):
+        return self.model.visual
+
     @classmethod
-    def load(cls, checkpoint, device, prompt, cache=False):
+    def load(
+        cls, checkpoint, device, prompt, cache=False, *, fast_vision=None, verify_vision=False
+    ):
+        mode = resolve(device, cache, fast_vision, verify_vision, window="legacy")
+
         import torch
         from gui_actor.inference import inference
         from gui_actor.modeling_qwen25vl import Qwen2_5_VLForConditionalGenerationWithPointer
@@ -67,13 +74,7 @@ class GUIActor:
         instance = cls(
             model.eval().to(device), processor, torch.inference_mode()(inference), prompt
         )
-        if cache:
-            from .windows import WindowCache
-
-            instance.cache = WindowCache(
-                model.visual, identical_only=cache == "identical"
-            ).install()
-        return instance
+        return instance.configure_vision(mode, verify=verify_vision)
 
     def infer(self, rgb):
         from PIL import Image
@@ -105,12 +106,10 @@ class GUIActor:
             topk=1,
         )
         point = point_result(result["topk_points"], rgb.shape)
-        if self.cache:
-            point.metrics.update(self.cache.metrics)
-        return point
+        return self.with_metrics(point)
 
 
-class StarVLA:
+class StarVLA(VisionAgent):
     """The upstream policy owns preprocessing, checkpoint loading and normalization."""
 
     name = "starvla"
@@ -119,6 +118,10 @@ class StarVLA:
         self.model = model
         self.prompt = prompt
         self.cache = None
+
+    @property
+    def vision_tower(self):
+        return self.model.qwen_vl_interface.model.visual
 
     @classmethod
     def load(
@@ -132,15 +135,7 @@ class StarVLA:
         fast_vision=None,
         verify_vision=False,
     ):
-        if fast_vision is not None:
-            if fast_vision not in FAST_MODES or cache:
-                raise ValueError("choose one StarVLA vision mode")
-            if fast_vision in ("fused", "combined", "graph", "auto") and not str(device).startswith(
-                "cuda"
-            ):
-                raise ValueError("fused vision requires CUDA and Triton")
-        elif verify_vision:
-            raise ValueError("verification requires a fast vision mode")
+        mode = resolve(device, cache, fast_vision, verify_vision, window="guarded")
 
         from starVLA.model.framework.base_framework import baseframework
 
@@ -149,24 +144,7 @@ class StarVLA:
             options["config_overrides"] = [f"framework.qwenvl.base_vlm={base_vlm}"]
         model = baseframework.from_pretrained(checkpoint, **options).to(device).eval()
         instance = cls(model, prompt)
-        if cache or fast_vision:
-            from .precision import CalibratedWindowCache
-            from .windows import WindowCache
-
-            tower = model.qwen_vl_interface.model.visual
-            if not hasattr(tower, "get_window_index"):
-                raise ValueError("window reuse requires the Qwen2.5-VL vision encoder")
-            if fast_vision:
-                from .fast import FastVision
-
-                instance.cache = FastVision(tower, fast_vision, verify=verify_vision).install()
-            elif cache == "identical":
-                instance.cache = WindowCache(tower, identical_only=True).install()
-            else:
-                instance.cache = CalibratedWindowCache(
-                    tower, verify=cache != "calibrated"
-                ).install()
-        return instance
+        return instance.configure_vision(mode, verify=verify_vision)
 
     def predict(self, views, state=None):
         from PIL import Image
@@ -175,9 +153,7 @@ class StarVLA:
         if state is not None:
             sample["state"] = state
         result = chunk_result(self.model.predict_action(examples=[sample]))
-        if self.cache:
-            result.metrics.update(self.cache.metrics)
-        return result
+        return self.with_metrics(result)
 
     def infer(self, rgb):
         return self.predict([rgb])

@@ -1,4 +1,4 @@
-"""Optional steady-state optimizations for the single-view StarVLA Qwen-OFT path."""
+"""Calibrated visual inference on a frozen, single-view Qwen2.5-VL encoder."""
 
 import statistics
 import time
@@ -7,9 +7,10 @@ from dataclasses import dataclass
 import torch
 from torch.nn.functional import pad
 
-from .agents import FAST_MODES
-from .fastops import Replay, blocks
+from .fastops import Replay, attention_kind, blocks, window_mask
 from .precision import CalibratedWindowCache, groups
+from .vision import FAST_MODES, FUSED_MODES
+from .windows import nbytes
 
 
 @dataclass(frozen=True)
@@ -55,12 +56,11 @@ class FastVision(CalibratedWindowCache):
     def __init__(self, vision, mode, *, verify=False):
         if mode not in FAST_MODES:
             raise ValueError("unknown vision optimization")
-        if any(b.attn.config._attn_implementation != "sdpa" for b in vision.blocks):
-            raise ValueError("fast vision requires Qwen2.5-VL with SDPA")
+        self.attention_kind = attention_kind(vision)
         self.mode = mode
         self.dynamic = mode in ("dynamic", "predict", "combined", "auto")
         self.predict = mode in ("predict", "combined", "auto")
-        self.fused = mode in ("fused", "combined", "graph", "auto")
+        self.fused = mode in FUSED_MODES
         self.graphs = mode in ("graph", "auto")
         super().__init__(vision, verify=verify)
 
@@ -68,15 +68,34 @@ class FastVision(CalibratedWindowCache):
         super().reset()
         self.plans = []
         self.full_ms = None
+        self.masks = None
         self.prefix_graph = self.suffix_graph = None
 
     def _prefix(self, x):
         z = self.vision.patch_embed(x).index_select(0, self.order)
-        return blocks(self.vision, z, 0, self.boundary, tuple(self.widths), self.pos, self.fused)
+        return blocks(
+            self.vision,
+            z,
+            0,
+            self.boundary,
+            tuple(self.widths),
+            self.pos,
+            self.fused,
+            masks=self.masks,
+        )
 
     def _tail(self, z):
         v = self.vision
-        state = blocks(v, z, self.boundary, len(v.blocks), tuple(self.widths), self.pos, self.fused)
+        state = blocks(
+            v,
+            z,
+            self.boundary,
+            len(v.blocks),
+            tuple(self.widths),
+            self.pos,
+            self.fused,
+            masks=self.masks,
+        )
         return v.merger(state).index_select(0, self.inverse)
 
     def _group(self, patches, windows, plan):
@@ -103,6 +122,7 @@ class FastVision(CalibratedWindowCache):
             pos,
             self.fused,
             len(patches) if plan.expand_down else None,
+            masks=(window_mask(spans, patches.device), None) if self.masks else None,
         )
         return ids, updated[: len(ids)]
 
@@ -158,6 +178,9 @@ class FastVision(CalibratedWindowCache):
             raise ValueError("fused vision requires CUDA and Triton")
         self._layout(grid, x.device)
         native, self.local = self._native(x, grid)
+        if self.attention_kind == "masked":
+            local_mask = window_mask(self.widths, x.device)
+            self.masks = (local_mask, torch.ones_like(local_mask))
         if self.graphs:
             self.prefix_graph = Replay(self._prefix, x)
             self.suffix_graph = Replay(self._tail, self.local)
@@ -207,6 +230,7 @@ class FastVision(CalibratedWindowCache):
             self.local = local
         if self.disabled_reason:
             self.local = self.prefix_graph = self.suffix_graph = None
+            self.masks = None
         self.bucket = plan.rows if plan else None
         self.full_down_projection = bool(plan and plan.expand_down)
         self.raw, self.output, self.signature = x.clone(), output.clone(), signature
@@ -223,7 +247,11 @@ class FastVision(CalibratedWindowCache):
 
     def _stats(self, mode, active, compared):
         stats = super()._stats(mode, active, compared)
+        mask_bytes = sum(nbytes(m) for m in self.masks) if self.masks else 0
+        stats["snapshot_bytes"] += mask_bytes
         stats.update(
+            attention_kind=self.attention_kind,
+            mask_bytes=mask_bytes,
             cache_policy=self.mode,
             verify_requested=self.verify,
             predicted_full_ms=self.full_ms,

@@ -4,11 +4,11 @@ import argparse
 import json
 
 from . import __version__
-from .agents import FAST_MODES
 from .backends import Qwen, Reference
 from .replay import record
 from .schedule import Policy
 from .sources import camera, synthetic, video
+from .vision import FAST_MODES
 
 
 def main(argv=None):
@@ -56,7 +56,7 @@ def main(argv=None):
     reuse.add_argument(
         "--fast-vision",
         choices=FAST_MODES,
-        help="opt in to calibrated StarVLA SDPA acceleration, see docs/performance.md",
+        help="opt in to calibrated GUI-Actor or StarVLA SDPA acceleration, see docs/performance.md",
     )
     cmd.add_argument(
         "--verify-vision",
@@ -84,8 +84,8 @@ def main(argv=None):
         help="retain one salient observation under budget scheduling",
     )
     args = parser.parse_args(argv)
-    if args.fast_vision and args.backend != "starvla":
-        parser.error("--fast-vision requires StarVLA")
+    if args.fast_vision and args.backend not in ("gui-actor", "starvla"):
+        parser.error("--fast-vision requires GUI-Actor or StarVLA")
     if args.verify_vision and not args.fast_vision:
         parser.error("--verify-vision requires --fast-vision")
     cache = "identical" if args.identical_cache else args.window_cache
@@ -137,7 +137,14 @@ def main(argv=None):
             if not args.model:
                 parser.error("an agent requires --model with a local checkpoint")
             if args.backend == "gui-actor":
-                backend = GUIActor.load(args.model, args.device, args.prompt, cache)
+                backend = GUIActor.load(
+                    args.model,
+                    args.device,
+                    args.prompt,
+                    cache,
+                    fast_vision=args.fast_vision,
+                    verify_vision=args.verify_vision,
+                )
             else:
                 backend = StarVLA.load(
                     args.model,
