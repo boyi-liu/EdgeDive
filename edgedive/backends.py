@@ -30,7 +30,7 @@ class Qwen:
 
     name = "qwen2.5-vl"
 
-    def __init__(self, model, device, prompt, tokens):
+    def __init__(self, model, device, prompt, tokens, cache=False):
         import torch
         from transformers import AutoProcessor, Qwen2_5_VLForConditionalGeneration
 
@@ -49,6 +49,11 @@ class Qwen:
             .to(self.device)
             .eval()
         )
+        self.cache = None
+        if cache:
+            from .windows import WindowCache
+
+            self.cache = WindowCache(self.model.visual).install()
         self.text = self.processor.apply_chat_template(
             [{"role": "user", "content": [{"type": "image"}, {"type": "text", "text": prompt}]}],
             tokenize=False,
@@ -68,5 +73,9 @@ class Qwen:
             out = ids[0, length:].cpu()
             return Result(
                 self.processor.decode(out, skip_special_tokens=True),
-                {"input_tokens": length, "generated_tokens": out.numel()},
+                {
+                    "input_tokens": length,
+                    "generated_tokens": out.numel(),
+                    **(self.cache.metrics if self.cache else {}),
+                },
             )

@@ -45,3 +45,12 @@ Replay uses a virtual capture clock. Frame arrival times follow the declared FPS
 | v1.0 | Portable live runtime and release validation |
 
 Run `python -m unittest discover -v` from this checkout. EdgeDive code uses the [MIT license](LICENSE). External model weights and datasets retain their own terms.
+
+## Try local window reuse
+
+```bash
+python -m pip install -e '.[qwen]'
+edgedive bench --backend mini --scenario gui --frames 16 --window-cache --out runs/windows
+```
+
+The mini backend runs a seeded, randomly initialized Qwen2.5 vision transformer. Use it for architecture and equivalence checks only. Use dimensions divisible by 16. Add `--window-cache` to a Qwen run to apply the same mechanism to trained weights. Compare with the same invocation without the flag. See [cache semantics](docs/cache.md).

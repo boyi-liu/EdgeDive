@@ -21,11 +21,12 @@ def main(argv=None):
     cmd.add_argument("--frames", type=int, default=60)
     cmd.add_argument("--size", type=int, default=224)
     cmd.add_argument("--seed", type=int, default=7)
-    cmd.add_argument("--backend", choices=("reference", "qwen"), default="reference")
+    cmd.add_argument("--backend", choices=("reference", "qwen", "mini"), default="reference")
     cmd.add_argument("--device", default="cpu", help="cpu, mps or cuda")
     cmd.add_argument("--model", help="local Qwen2.5-VL checkpoint directory")
     cmd.add_argument("--prompt", default="Describe the visible target in one sentence.")
     cmd.add_argument("--tokens", type=int, default=16)
+    cmd.add_argument("--window-cache", action="store_true")
     args = parser.parse_args(argv)
     if min(args.frames, args.tokens) < 1:
         parser.error("frames and tokens must be positive")
@@ -43,7 +44,13 @@ def main(argv=None):
         if args.backend == "qwen":
             if not args.model:
                 parser.error("qwen requires --model")
-            backend = Qwen(args.model, args.device, args.prompt, args.tokens)
+            backend = Qwen(args.model, args.device, args.prompt, args.tokens, args.window_cache)
+        elif args.backend == "mini":
+            from .windows import MiniVision
+
+            backend = MiniVision(args.device, args.window_cache, args.seed)
+        elif args.window_cache:
+            parser.error("window cache requires mini or qwen")
         else:
             backend = Reference()
         print(json.dumps(record(args.out, vars(args), backend, frames), indent=2))
