@@ -17,7 +17,7 @@ Decoded payload, logical tensor traffic, peak resident memory and hardware memor
 
 A budget admission charges RGB size plus one logical parameter footprint by default. Override the parameter component with `--pass-bytes` from a calibration or to model repeated decoding. For the NumPy reference it defaults to zero. The balance drains by `elapsed_ms × bandwidth_gbps × 10^6` bytes. Large changes relative to the last admitted frame and a maximum capture gap override the budget and incur debt. This is a soft admission policy. Overload can still skip short events and exceed the gap. The change test compares exact RGB values, so camera noise can trigger extra work.
 
-These charges are a workload model. They omit activation traffic, actual cache hits, weight residency and scheduling scans. Hardware counters must be measured separately. The budget policy includes measured decision overhead in the virtual clock. A simulated lower bandwidth only changes admission, it does not throttle the GPU. Compare admitted ages alongside dropped frames, capture gaps and task accuracy. The policy does not change robot action queues or repeat old commands.
+These charges are a workload model. They omit activation traffic, actual cache hits, weight residency and scheduling scans. Use the [separate hardware and effective-bandwidth probes](bandwidth.md) for device measurements. The budget policy includes measured decision overhead in the virtual clock. A simulated lower bandwidth only changes admission, it does not throttle the GPU. Compare admitted ages alongside dropped frames, capture gaps and task accuracy. The policy does not change robot action queues or repeat old commands.
 
 ## Live operation
 

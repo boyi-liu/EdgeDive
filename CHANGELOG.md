@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.1.0
+
+* StarVLA now calibrates token counts against native local activations. Its `--window-cache` option verifies every partial embedding before action prediction and falls back to native vision on a mismatch. This changes its cost relative to v1.0. Other backends retain their original window behavior.
+* Add `--calibrated-cache` for experimental StarVLA updates without the second vision pass. Add a paired action suite with per-input hashes and exact chunk checks.
+* Add CUDA event measurements for an independent streaming probe, with optional concurrent StarVLA calls. Add single-frame Nsight Compute collection, raw CSV parsing and explicit missing-data reports.
+* Publish [A100 results](docs/results/v1.1/README.md) for recorded LIBERO demonstrations and synthetic motion. Direct HBM counters were restricted on the test host.
+
 ## v1.0.0
 
 * Run a bounded live producer with files, fixtures or an explicitly selected camera. Optionally retain one short visual event.

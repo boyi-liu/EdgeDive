@@ -1,0 +1,4 @@
+case,episode,frames,task,url,sha256
+clip-0,0,214,put the white mug on the left plate and put the yellow and white mug on the right plate,https://huggingface.co/datasets/Sensho/libero-lerobot-v2/resolve/11f97de14817f739156aa0fb97370e3fa5189e0c/videos/chunk-000/observation.images.agentview/episode_000000.mp4,50204b2c90f8ce60813c2ef3e70e07b66c5174380e913f0f13a754b3e981841d
+clip-1,500,92,put the bowl on the stove,https://huggingface.co/datasets/Sensho/libero-lerobot-v2/resolve/11f97de14817f739156aa0fb97370e3fa5189e0c/videos/chunk-000/observation.images.agentview/episode_000500.mp4,a8acb40e69fd8e3c3aee2594b329de4aaf709ab34094870813c7c091b0437455
+clip-2,1000,127,pick up the tomato sauce and place it in the basket,https://huggingface.co/datasets/Sensho/libero-lerobot-v2/resolve/11f97de14817f739156aa0fb97370e3fa5189e0c/videos/chunk-001/observation.images.agentview/episode_001000.mp4,e1cd08b2d6b2fc014be7e3cfdf5237f919762efac6c349e3ec748835c47b5780

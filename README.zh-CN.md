@@ -1,6 +1,6 @@
 # EdgeDive
 
-[English](README.md) · [实验记录与 CSV](docs/results/README.md) · [版本下载](https://github.com/boyi-liu/EdgeDive/releases)
+[English](README.md) · [v1.1 实验记录与 CSV](docs/results/v1.1/README.md) · [版本下载](https://github.com/boyi-liu/EdgeDive/releases)
 
 **当模型给出动作时，它看到的画面已经过去了多久？** EdgeDive 面向内存带宽受限的设备，把流式视频的选帧、视觉特征复用和推理结果校验放在同一套框架里。GUI Agent 和 VLA 共用 RGB 输入与调度逻辑，分别输出点击坐标和归一化动作序列。程序不会操作桌面或驱动机器人。
 
@@ -42,9 +42,36 @@ edgedive bench --video sample.mp4 --backend qwen --model "$QWEN" \
 | `--policy` | 离线回放支持 fifo、stride、latest、budget。实时模式支持 latest 和 budget。 |
 | `--event-hold-ms 250` | 在 budget 模式下，给短暂变化额外保留一个帧位，可能增加延迟。 |
 | `--identical-cache` | 预处理输入完全相同才复用视觉结果，变化帧走原模型。 |
-| `--window-cache` | 实验功能。在首次全局注意力之前只更新变化窗口，后续完整计算。数值误差可能传到动作输出。 |
+| `--window-cache` | 首次全局注意力之前更新变化窗口。StarVLA 会校准计算规模，并逐次对照完整视觉输出。其他模型仍使用未逐帧校验的实验路径。 |
+| `--calibrated-cache` | 仅适用于 StarVLA。按输入布局校准，随后省去逐帧对照。换设备或场景后需重新验证。 |
 
-## 目前验证到了哪一步
+## v1.1 如何测带宽
+
+```bash
+python -m pip install -e '.[torch]'
+python -m edgedive.bandwidth --out runs/bw --mib 256 --passes 2 --repeats 3
+```
+
+该命令用 CUDA 事件为连续读写显存的计算计时，按已知读写量计算有效带宽。加入 `--starvla` 和 `--base-vlm` 参数，可以观察推理期间探针的有效带宽。
+
+安装 Qwen 依赖且有硬件计数器权限时，可以用 Nsight Compute 采集指定帧的显存读写字节数和内核耗时。
+
+```bash
+python -m edgedive.counters profile --out runs/counters --frame 1 -- \
+  --backend mini --size 320 --scenario robot --window-cache
+```
+
+本次共享 A100 限制了硬件计数器访问。工具记录 `permission_denied`，硬件读写量保留为空值。探针速率不能直接换算成模型的实际 HBM 流量。[测量方法](docs/bandwidth.md)解释了这两项测量与调度器逻辑预算的差别。
+
+## v1.1 如何核对 StarVLA 动作
+
+在 v1.0 的 8 帧运动测试里，旧窗口算法产生了 7 组有偏差的动作。新版两种模式均在 7 次局部更新后与原始 8 组预测完全一致。逐帧校验模式会额外执行一次视觉编码，对照失败时立即使用原模型的视觉输出。
+
+[扩展测试](docs/results/v1.1/README.md)覆盖三组合成运动序列和三段 LIBERO 仿真演示。旧算法有 13/577 组动作与完整推理逐项一致，新版两种模式均为 **577/577**。每种模式包含 368 次局部更新、203 次完整刷新和 6 次初始化，没有触发误差回退。每帧核对 8 个时间步、每步 7 个归一化动作值。
+
+这项测试验证了与完整推理的一致性，不能据此推断机器人任务成功率。逐帧校验会增加耗时，当前数据也不足以证明普遍加速。
+
+## v1.0 的 VLM 测试
 
 在共享 A100 上，Qwen2.5-VL-3B-Instruct 对两组合成视频分别跑了三轮，每轮 16 帧。下表取三轮推理耗时 P50 的中位数，单位为毫秒。
 
@@ -53,7 +80,7 @@ edgedive bench --video sample.mp4 --backend qwen --model "$QWEN" \
 | GUI 局部变化 | 271.82 | 153.73 | 48/48 |
 | 物体持续移动 | 282.26 | 252.07 | 48/48 |
 
-在另一组模型检查里，窗口模式保留了 GUI-Actor 的 8 个点击像素，但 StarVLA 的 8 组动作中有 7 组出现数值差异。仅复用相同输入时，两套模型都与完整推理逐帧一致。持续运动的 8 帧没有一次完整缓存命中。
+[v1.0 实验](docs/results/README.md)还包含 GUI-Actor 点击像素、短事件采样和视频预处理对推理的影响。
 
 这些实验使用合成视频，只验证了指定输入下的行为。共享 GPU 的负载波动大，暂时无法确认带宽瓶颈。M1 Pro 上完成了 MPS 功能校验，端侧实际加速比和能耗仍待测量。
 

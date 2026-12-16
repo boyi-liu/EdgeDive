@@ -1,0 +1,9 @@
+{
+  "source": "ncu",
+  "status": "permission_denied",
+  "kernels": null,
+  "read_bytes": null,
+  "write_bytes": null,
+  "kernel_duration_sum_ns": null,
+  "kernel_dram_gbps": null
+}

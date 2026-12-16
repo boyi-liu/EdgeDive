@@ -1,0 +1,125 @@
+[
+  {
+    "repeat": 0,
+    "condition": "probe_only",
+    "excluded": 0,
+    "samples": 64,
+    "p10_gbps": 1722.649305143361,
+    "p50_gbps": 1733.1834471155491,
+    "p90_gbps": 1741.8206399035168,
+    "aggregate_gbps": 1733.541637839959
+  },
+  {
+    "repeat": 0,
+    "condition": "inference_only",
+    "excluded": 0,
+    "frames": 24,
+    "vision_modes": {
+      "calibrate": 1,
+      "partial": 10,
+      "refresh": 13
+    },
+    "service_p50_ms": 253.4436875,
+    "service_p95_ms": 322.45802664999997
+  },
+  {
+    "repeat": 0,
+    "condition": "concurrent",
+    "excluded": 3,
+    "frames": 24,
+    "vision_modes": {
+      "calibrate": 1,
+      "partial": 10,
+      "refresh": 13
+    },
+    "service_p50_ms": 245.046925,
+    "service_p95_ms": 308.06282404999996,
+    "samples": 252,
+    "p10_gbps": 1497.993574811567,
+    "p50_gbps": 1724.6316555371939,
+    "p90_gbps": 1736.0529779802523,
+    "aggregate_gbps": 1256.759150106288
+  },
+  {
+    "repeat": 1,
+    "condition": "inference_only",
+    "excluded": 0,
+    "frames": 24,
+    "vision_modes": {
+      "calibrate": 1,
+      "partial": 10,
+      "refresh": 13
+    },
+    "service_p50_ms": 249.346427,
+    "service_p95_ms": 312.79207915
+  },
+  {
+    "repeat": 1,
+    "condition": "concurrent",
+    "excluded": 3,
+    "frames": 24,
+    "vision_modes": {
+      "calibrate": 1,
+      "partial": 10,
+      "refresh": 13
+    },
+    "service_p50_ms": 244.1981365,
+    "service_p95_ms": 328.61878609999997,
+    "samples": 260,
+    "p10_gbps": 1475.6867729586443,
+    "p50_gbps": 1724.6316555371939,
+    "p90_gbps": 1736.0529779802523,
+    "aggregate_gbps": 1234.2890313625883
+  },
+  {
+    "repeat": 1,
+    "condition": "probe_only",
+    "excluded": 0,
+    "samples": 64,
+    "p10_gbps": 1730.323386721602,
+    "p50_gbps": 1734.6182125479008,
+    "p90_gbps": 1741.8206399035168,
+    "aggregate_gbps": 1735.2898403339718
+  },
+  {
+    "repeat": 2,
+    "condition": "concurrent",
+    "excluded": 1,
+    "frames": 24,
+    "vision_modes": {
+      "calibrate": 1,
+      "partial": 10,
+      "refresh": 13
+    },
+    "service_p50_ms": 255.2490085,
+    "service_p95_ms": 307.77587544999994,
+    "samples": 256,
+    "p10_gbps": 1547.714545606728,
+    "p50_gbps": 1724.6316555371939,
+    "p90_gbps": 1733.1834471155491,
+    "aggregate_gbps": 1243.2805304406638
+  },
+  {
+    "repeat": 2,
+    "condition": "probe_only",
+    "excluded": 0,
+    "samples": 64,
+    "p10_gbps": 1727.4727499917756,
+    "p50_gbps": 1733.1834471155491,
+    "p90_gbps": 1741.8206399035168,
+    "aggregate_gbps": 1734.0791611832221
+  },
+  {
+    "repeat": 2,
+    "condition": "inference_only",
+    "excluded": 0,
+    "frames": 24,
+    "vision_modes": {
+      "calibrate": 1,
+      "partial": 10,
+      "refresh": 13
+    },
+    "service_p50_ms": 258.983301,
+    "service_p95_ms": 324.22357715
+  }
+]

@@ -1,4 +1,6 @@
-# A100 validation · 16 December 2026
+# v1.0 A100 validation · 16 December 2026
+
+For the updated StarVLA cache, recorded LIBERO observations and bandwidth probe, see the [v1.1 evaluation](v1.1/README.md).
 
 **Scope.** Single shared NVIDIA A100-SXM4-80GB, CUDA 12.8, PyTorch 2.8.0, Python 3.10.12. Other jobs were active, with pronounced timing variation. These are reproduction traces for this workload. They do not predict bandwidth, power or latency on an M1 Pro. The synthetic streams contain a red square on a textured background. The GUI fixture moves every fourth frame and flashes a small cyan notification on frame 11. The robot fixture moves every frame. Neither is a task-success benchmark.
 

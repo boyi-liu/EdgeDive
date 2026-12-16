@@ -3,7 +3,7 @@
 [![Core tests](https://github.com/boyi-liu/EdgeDive/actions/workflows/test.yml/badge.svg)](https://github.com/boyi-liu/EdgeDive/actions/workflows/test.yml)
 [![Vision tests](https://github.com/boyi-liu/EdgeDive/actions/workflows/vision.yml/badge.svg)](https://github.com/boyi-liu/EdgeDive/actions/workflows/vision.yml)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[简体中文](README.zh-CN.md) · [Results](docs/results/README.md) · [Releases](https://github.com/boyi-liu/EdgeDive/releases)
+[简体中文](README.zh-CN.md) · [v1.1 results](docs/results/v1.1/README.md) · [Releases](https://github.com/boyi-liu/EdgeDive/releases)
 
 **How old is the image by the time an agent makes a decision?** EdgeDive is a Python runtime and benchmark for streaming visual inference on memory-constrained devices. It lets you control which frames reach the model, reuse visual features and check whether predictions change.
 
@@ -54,11 +54,34 @@ edgedive bench --video sample.mp4 --backend qwen --model "$QWEN" \
 | `--policy` | Compare FIFO, stride, latest and budget offline. Live mode supports latest and budget. |
 | `--event-hold-ms 250` | Under budget scheduling, reserve one additional slot for a short scene change. |
 | `--identical-cache` | Reuse the visual embedding only on identical preprocessed inputs. |
-| `--window-cache` | Experimentally refresh changed windows before global attention. Numerical differences can propagate into actions. |
+| `--window-cache` | Refresh affected windows. On StarVLA, calibrate and compare each partial embedding with native vision before action prediction. Other models use experimental unchecked updates. |
+| `--calibrated-cache` | StarVLA only. Calibrate per layout and omit per-update native verification. Check action error on your own inputs. |
 
 Without `--live`, replay uses a virtual capture clock and measured inference durations. Each request uses one image. Check [measurement details](docs/measurement.md), [cache behavior](docs/cache.md) and [GUI-Actor and StarVLA setup](docs/agents.md) before comparing runs.
 
-## Initial observations
+## Measure bandwidth on CUDA
+
+```bash
+python -m pip install -e '.[torch]'
+python -m edgedive.bandwidth --out runs/bw --mib 256 --passes 2 --repeats 3
+```
+
+This measures the effective rate of an FP32 streaming kernel using CUDA events. It can also run alongside StarVLA inference. To measure DRAM traffic directly on a host with profiling access and the Qwen extra, run
+
+```bash
+python -m edgedive.counters profile --out runs/counters --frame 1 -- \
+  --backend mini --size 320 --scenario robot --window-cache
+```
+
+The [bandwidth guide](docs/bandwidth.md) explains both measurements. On the shared A100, Nsight Compute denied access. Hardware-counter fields remain null. The probe's effective rate cannot reveal how many HBM bytes the model transferred.
+
+## Check the policy output
+
+The v1.0 window cache changed seven of eight StarVLA action chunks in an initial motion test. Both new modes matched all eight saved native predictions while performing seven partial updates. In the [A100 comparison](docs/results/v1.1/README.md), both new modes matched **577/577** native 8×7 action chunks across three synthetic streams and three recorded LIBERO demonstrations. The v1.0 algorithm matched 13/577 exactly. Each new mode made 368 partial updates, 203 native refreshes and six initial calibrations. No mismatch fallback was triggered. The comparison evaluates agreement with the policy. Task success was outside its scope. Guarded checks add a native vision pass, and the measurements do not establish a general speedup.
+
+Use `python -m edgedive.action_suite` for a paired trial or `python -m edgedive.compare REFERENCE CANDIDATE` for matching offline agent traces. Start with the [agent guide](docs/agents.md).
+
+## Earlier VLM measurements
 
 Qwen2.5-VL-3B-Instruct, 320×320 synthetic inputs, FIFO, shared A100, three runs of 16 frames each. Each time is the median of the three per-run median service times. The window mode also reuses complete embeddings for repeated frames.
 
@@ -67,10 +90,10 @@ Qwen2.5-VL-3B-Instruct, 320×320 synthetic inputs, FIFO, shared A100, three runs
 | Sparse UI changes | 271.82 ms | 153.73 ms | 48/48 |
 | Continuous motion | 282.26 ms | 252.07 ms | 48/48 |
 
-**Check downstream predictions.** Partial window updates preserved the eight GUI click pixels in a separate check but changed seven of eight StarVLA action chunks. The [evaluation and CSVs](docs/results/README.md) also cover short events and concurrent video conversion. Shared GPU load varied too much to isolate bandwidth contention. Apple GPU validation covers functionality only.
+The [v1.0 evaluation](docs/results/README.md) also covers short events and concurrent video conversion. Shared GPU load varied too much to isolate bandwidth contention. Apple GPU validation covers functionality only.
 
 ## Development
 
-Run `python -m unittest discover -v` after installing the relevant extras. See [contributing](CONTRIBUTING.md) and the [changelog](CHANGELOG.md). Current priorities are device-level bandwidth measurements, real recorded streams and evaluation of downstream task quality.
+Run `python -m unittest discover -v` after installing the relevant extras. See [contributing](CONTRIBUTING.md) and the [changelog](CHANGELOG.md). Open work includes on-device DRAM measurements and closed-loop task evaluation.
 
 EdgeDive code is [MIT licensed](LICENSE). External checkpoints and datasets retain their own terms. Prompts, screenshots and predictions may be sensitive. Keep raw runs local.

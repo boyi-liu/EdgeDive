@@ -39,7 +39,10 @@ robot_run() {
 }
 robot_run --out runs/robot-dense
 robot_run --identical-cache --out runs/robot-same
-robot_run --window-cache --out runs/robot-windows
+robot_run --window-cache --out runs/robot-guarded
+robot_run --calibrated-cache --out runs/robot-calibrated
+python -m edgedive.compare runs/robot-dense runs/robot-guarded
+python -m edgedive.compare runs/robot-dense runs/robot-calibrated
 python -m edgedive.compare runs/robot-dense runs/robot-same
 ```
 
@@ -47,6 +50,15 @@ CLI replay supplies one RGB view. To provide synchronized views and state in Pyt
 
 ## Check before using partial updates
 
-`python -m edgedive.compare runs/robot-dense runs/robot-windows` prints CSV and exits with a nonzero status when outputs differ. It requires all-frame traces with matching frame indices and timestamps. Keep the actual input, model, prompt, preprocessing and device identical. Max absolute error is computed over normalized coordinates or the entire action chunk. Pixel agreement is tracked separately.
+`python -m edgedive.compare runs/robot-dense runs/robot-calibrated` prints CSV and exits with a nonzero status when outputs differ. It requires all-frame traces with matching frame indices and timestamps. Keep the actual input, model, prompt, preprocessing and device identical. Max absolute error is computed over normalized coordinates or the entire action chunk. Pixel agreement is tracked separately.
 
-The [A100 check](results/README.md#agent-predictions) found drift from `--window-cache` in both trained adapters. Start with dense execution or `--identical-cache` for output-sensitive workloads. These checks use synthetic inputs and do not assess task performance.
+The [v1.0 A100 check](results/README.md#agent-predictions) found numerical drift in both trained adapters. Since v1.1, StarVLA's `--window-cache` verifies partial updates against native vision. `--calibrated-cache` is an experimental option for measuring the cost of the calibrated computation without that extra pass. See [cache internals](cache.md) and the [new results](results/v1.1/README.md).
+
+For a paired experiment in one process, run the following in the StarVLA environment. The optional `--clip FILE PROMPT` can be repeated for recorded observations after installing OpenCV.
+
+```bash
+python -m edgedive.action_suite --model "$STAR_ROOT/checkpoints/steps_30000_pytorch_model.pt" \
+  --base-vlm "$QWEN" --frames 48 --seeds 7 37 119 --out runs/actions
+```
+
+The suite tests native inference, the v1.0 algorithm, calibrated reuse and guarded reuse. It checks frame hashes, indices and timestamps across all modes. Exact output comparison covers every coordinate and time step of every normalized chunk. A mismatch in either new mode exits nonzero. Inspect `matrix.csv` for the number of partial updates and disabled frames, even if the outputs match. A run that only takes the dense path cannot establish a caching benefit.

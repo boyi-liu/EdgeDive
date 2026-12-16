@@ -17,4 +17,7 @@ jobs:
       - run: ruff check edgedive tests
       - run: python -m unittest discover -v
       - run: edgedive bench --frames 5 --out runs/check
+      - run: python -m edgedive.bandwidth --help
+      - run: python -m edgedive.counters --help
+      - run: python -m edgedive.action_suite --help
       - run: python -m build
