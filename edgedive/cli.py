@@ -30,6 +30,9 @@ def main(argv=None):
         default="reference",
     )
     cmd.add_argument("--device", default="cpu", help="cpu, mps or cuda")
+    cmd.add_argument(
+        "--profile-frame", type=int, help="bracket a zero-based CUDA FIFO frame for profiling"
+    )
     cmd.add_argument("--model", help="local checkpoint directory or StarVLA checkpoint file")
     cmd.add_argument("--prompt", default="Describe the visible target in one sentence.")
     cmd.add_argument("--tokens", type=int, default=16)
@@ -76,6 +79,14 @@ def main(argv=None):
             parser.error("--calibrated-cache requires StarVLA")
         cache = "calibrated"
     args.policy = args.policy or ("latest" if args.live else "fifo")
+    if args.profile_frame is not None and (
+        not args.device.startswith("cuda")
+        or args.live
+        or args.policy != "fifo"
+        or args.backend not in ("mini", "qwen", "starvla", "gui-actor")
+        or not 0 <= args.profile_frame < args.frames
+    ):
+        parser.error("profiling needs an in-range CUDA inference frame under offline FIFO")
     if args.live and args.policy not in ("budget", "latest"):
         parser.error("live mode supports latest or budget")
     if args.camera is not None and (not args.live or args.camera < 0 or args.fps is not None):
@@ -138,6 +149,10 @@ def main(argv=None):
             args.event_threshold,
             args.event_hold_ms,
         )
+        if args.profile_frame is not None:
+            from .counters import ProfileFrame
+
+            backend = ProfileFrame(backend, args.device, args.profile_frame)
         print(
             json.dumps(
                 record(
@@ -152,5 +167,7 @@ def main(argv=None):
                 indent=2,
             )
         )
+        if args.profile_frame is not None and backend.calls <= args.profile_frame:
+            parser.error("source ended before the requested profiling frame")
     except (ValueError, OSError, ImportError) as e:
         parser.error(str(e))
