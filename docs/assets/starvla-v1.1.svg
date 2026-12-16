@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="428" viewBox="0 0 1200 428" role="img" aria-labelledby="t d">
+  <title id="t">StarVLA action agreement and latency</title>
+  <desc id="d">Both cache modes matched all 577 native action chunks. The bars show median service times per frame for three LIBERO recordings.</desc>
+  <defs>
+    <clipPath id="card"><rect x="1" y="1" width="1198" height="426" rx="22"/></clipPath>
+    <clipPath id="strip"><rect x="36" y="203" width="330" height="19" rx="4"/></clipPath>
+  </defs>
+  <g clip-path="url(#card)">
+    <rect width="1200" height="428" fill="#f0f7fa"/>
+    <rect width="402" height="428" fill="#0d2c40"/>
+    <g font-family="Arial, Helvetica, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif">
+      <text x="36" y="53" font-size="24" font-weight="700" fill="#e9f7ff">StarVLA  <tspan fill="#7fbdce">/</tspan>  v1.1</text>
+      <text x="32" y="132" fill="#67efd0" font-size="74" font-weight="700" letter-spacing="-3">577<tspan fill="#92adbe" font-size="47" letter-spacing="0"> / </tspan><tspan fill="#fff" font-size="54">577</tspan></text>
+      <text x="36" y="171" font-size="21.5" fill="#dfecf3">Exact matches per mode</text>
+      <g clip-path="url(#strip)">
+        <rect x="36" y="203" width="210.4679376083189" height="19" fill="#5af0cc"/>
+        <rect x="246.4679376083189" y="203" width="116.10051993067592" height="19" fill="#8fbbed"/>
+        <rect x="362.5684575389948" y="203" width="3.431542461005199" height="19" fill="#ffb465"/>
+      </g>
+      <rect x="36" y="261" width="15" height="15" rx="3" fill="#5af0cc"/>
+      <text x="66" y="277" font-size="23.5" fill="#dbebf3">Partial updates</text>
+      <text x="366" y="277" text-anchor="end" font-size="25" font-weight="700" fill="#fff">368</text>
+      <rect x="36" y="313" width="15" height="15" rx="3" fill="#8fbbed"/>
+      <text x="66" y="329" font-size="23.5" fill="#dbebf3">Full refreshes</text>
+      <text x="366" y="329" text-anchor="end" font-size="25" font-weight="700" fill="#fff">203</text>
+      <rect x="36" y="365" width="15" height="15" rx="3" fill="#ffb465"/>
+      <text x="66" y="381" font-size="23.5" fill="#dbebf3">Calibrations</text>
+      <text x="366" y="381" text-anchor="end" font-size="25" font-weight="700" fill="#fff">6</text>
+      <text x="441" y="54" font-size="27" fill="#12334b" font-weight="700">LIBERO median service time <tspan font-size="21" fill="#456278" font-weight="400">  (ms)</tspan></text>
+      <text x="1160" y="53" font-size="19.5" text-anchor="end" fill="#385b6f">Shared A100</text>
+      <rect x="443" y="80" width="18" height="18" rx="4" fill="#42688d"/>
+      <text x="472" y="97" font-size="21.5" fill="#294e61">Native</text>
+      <rect x="645" y="80" width="18" height="18" rx="4" fill="#09977e"/>
+      <text x="674" y="97" font-size="21.5" fill="#294e61">Calibrated</text>
+      <rect x="847" y="80" width="18" height="18" rx="4" fill="#c36a2d"/>
+      <text x="876" y="97" font-size="21.5" fill="#294e61">Guarded</text>
+      <path d="M565 124V384" stroke="#c8dce5" stroke-width="1.7" />
+      <text x="565" y="411" text-anchor="middle" font-size="18" fill="#456278">0</text>
+      <path d="M705 124V384" stroke="#c8dce5" stroke-width="1.7" stroke-dasharray="4 5"/>
+      <text x="705" y="411" text-anchor="middle" font-size="18" fill="#456278">100</text>
+      <path d="M845 124V384" stroke="#c8dce5" stroke-width="1.7" stroke-dasharray="4 5"/>
+      <text x="845" y="411" text-anchor="middle" font-size="18" fill="#456278">200</text>
+      <path d="M985 124V384" stroke="#c8dce5" stroke-width="1.7" stroke-dasharray="4 5"/>
+      <text x="985" y="411" text-anchor="middle" font-size="18" fill="#456278">300</text>
+      <path d="M1125 124V384" stroke="#c8dce5" stroke-width="1.7" stroke-dasharray="4 5"/>
+      <text x="1125" y="411" text-anchor="middle" font-size="18" fill="#456278">400</text>
+      <text x="440" y="168" font-weight="600" font-size="20" fill="#193b52">Ep. 0</text>
+      <rect x="565" y="127" width="340.61" height="16.5" fill="#42688d" rx="3"/>
+      <text x="917.61" y="142.5" font-size="19.5" fill="#143247">243.30</text>
+      <rect x="565" y="152" width="338.50" height="16.5" fill="#09977e" rx="3"/>
+      <text x="915.50" y="167.5" font-size="19.5" fill="#143247">241.79</text>
+      <rect x="565" y="177" width="426.57" height="16.5" fill="#c36a2d" rx="3"/>
+      <text x="1003.57" y="192.5" font-size="19.5" fill="#143247">304.69</text>
+      <text x="440" y="259" font-weight="600" font-size="20" fill="#193b52">Ep. 500</text>
+      <rect x="565" y="218" width="338.12" height="16.5" fill="#42688d" rx="3"/>
+      <text x="915.12" y="233.5" font-size="19.5" fill="#143247">241.51</text>
+      <rect x="565" y="243" width="341.27" height="16.5" fill="#09977e" rx="3"/>
+      <text x="918.27" y="258.5" font-size="19.5" fill="#143247">243.77</text>
+      <rect x="565" y="268" width="434.74" height="16.5" fill="#c36a2d" rx="3"/>
+      <text x="1011.74" y="283.5" font-size="19.5" fill="#143247">310.53</text>
+      <text x="440" y="350" font-weight="600" font-size="20" fill="#193b52">Ep. 1000</text>
+      <rect x="565" y="309" width="344.74" height="16.5" fill="#42688d" rx="3"/>
+      <text x="921.74" y="324.5" font-size="19.5" fill="#143247">246.24</text>
+      <rect x="565" y="334" width="305.17" height="16.5" fill="#09977e" rx="3"/>
+      <text x="882.17" y="349.5" font-size="19.5" fill="#143247">217.98</text>
+      <rect x="565" y="359" width="490.64" height="16.5" fill="#c36a2d" rx="3"/>
+      <text x="1067.64" y="374.5" font-size="19.5" fill="#143247">350.45</text>
+    </g>
+  </g>
+  <path d="M402 1H1177Q1199 1 1199 23V405Q1199 427 1177 427H402" fill="none" stroke="#cfdee8" stroke-width="2"/>
+</svg>

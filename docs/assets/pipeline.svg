@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="280" viewBox="0 0 1200 280" role="img" aria-labelledby="t d">
+  <title id="t">Streaming inference in EdgeDive</title>
+  <desc id="d">File or live stream → Latest frame or event → Update changed windows → Text, points or actions</desc>
+  <rect x="1" y="1" width="1198" height="278" rx="22" fill="#f0f7fa" stroke="#cfdee8" stroke-width="2"/>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <g fill="none" stroke="#7195a7" stroke-width="3.2">
+      <path d="M264 94H326L315 84M326 94L315 104 M566 94H625L614 84M625 94L614 104 M865 94H926L915 84M926 94L915 104"/>
+    </g>
+    <!-- Frames from one stream -->
+    <g transform="translate(64 26)">
+      <rect width="129" height="93" rx="10" stroke="#86aabf" stroke-width="2.5" fill="#d5e4ef"/>
+      <rect x="16" y="14" width="129" height="93" rx="10" fill="#b4d5e6" stroke="#467a91" stroke-width="2.5"/>
+      <rect x="32" y="28" width="129" height="93" rx="10" fill="#13354b" stroke="#163246" stroke-width="3"/>
+      <path d="M48 88V45H145V101H48Z" fill="#28546b"/>
+      <path d="M48 90L76 61L104 88L126 69L145 85V101H48Z" fill="#1ba897"/>
+      <path d="M48 92L76 72L104 93L126 80L145 90V101H48Z" fill="#53dec2"/>
+      <circle cx="109" cy="61" r="8.5" fill="#ffb366"/>
+      <path d="M48 111H145" stroke="#63889a" stroke-width="3.5"/><path d="M48 111H93" stroke="#61ebd4" stroke-width="3.5"/>
+      <circle cx="93" cy="111" r="4.5" fill="#ecfffc"/>
+    </g>
+    <!-- A short event and the newest frame -->
+    <g transform="translate(354 35)">
+      <path d="M7 62H185" stroke="#8da9b9" stroke-width="3" stroke-dasharray="3 7"/>
+      <rect x="4" y="36" width="30" height="51" rx="6" fill="#d8e5ed" stroke="#9ab3c4" stroke-width="2.5"/>
+      <rect x="42" y="36" width="30" height="51" rx="6" fill="#ffe2bd" stroke="#ce6c23" stroke-width="2.5"/>
+      <rect x="80" y="36" width="30" height="51" rx="6" fill="#d8e5ed" stroke="#9ab3c4" stroke-width="2.5"/>
+      <rect x="118" y="36" width="30" height="51" rx="6" fill="#d8e5ed" stroke="#9ab3c4" stroke-width="2.5"/>
+      <rect x="156" y="36" width="30" height="51" rx="6" fill="#3aceb0" stroke="#0a716c" stroke-width="2.5"/>
+      <path d="M57 45L48 63H56L54 78L66 59H58Z" fill="#ba530d"/>
+      <path d="M162 62L169 69L181 54" fill="none" stroke="#084c4b" stroke-width="4"/>
+      <path d="M57 28V8H171V28M57 97V108M171 97V108" fill="none" stroke="#375e74" stroke-width="3"/>
+      <path d="M45 108H70M159 108H183" stroke="#375e74" stroke-width="3"/>
+    </g>
+    <!-- Cached local attention windows -->
+    <g transform="translate(681 30)">
+      <rect x="0" y="0" width="131" height="126" rx="12" fill="#16394d"/>
+      <rect x="10" y="9" width="24" height="24" rx="4" fill="#32b9a4"/>
+      <rect x="39" y="9" width="24" height="24" rx="4" fill="#77e6d0"/>
+      <rect x="68" y="9" width="24" height="24" rx="4" fill="#32b9a4"/>
+      <rect x="97" y="9" width="24" height="24" rx="4" fill="#32b9a4"/>
+      <rect x="10" y="37" width="24" height="24" rx="4" fill="#77e6d0"/>
+      <rect x="39" y="37" width="24" height="24" rx="4" fill="#32b9a4"/>
+      <rect x="68" y="37" width="24" height="24" rx="4" fill="#ffb168"/>
+      <rect x="97" y="37" width="24" height="24" rx="4" fill="#ffb168"/>
+      <rect x="10" y="65" width="24" height="24" rx="4" fill="#32b9a4"/>
+      <rect x="39" y="65" width="24" height="24" rx="4" fill="#32b9a4"/>
+      <rect x="68" y="65" width="24" height="24" rx="4" fill="#77e6d0"/>
+      <rect x="97" y="65" width="24" height="24" rx="4" fill="#32b9a4"/>
+      <rect x="10" y="93" width="24" height="24" rx="4" fill="#32b9a4"/>
+      <rect x="39" y="93" width="24" height="24" rx="4" fill="#77e6d0"/>
+      <rect x="68" y="93" width="24" height="24" rx="4" fill="#32b9a4"/>
+      <rect x="97" y="93" width="24" height="24" rx="4" fill="#32b9a4"/>
+      <rect x="65" y="33" width="62" height="32" rx="7" stroke="#fff9e5" stroke-width="2.6" fill="none"/>
+      <path d="M139 31L150 37L139 44M150 37V20Q150 -4 130 -4H112" stroke="#107e75" stroke-width="3" fill="none"/>
+    </g>
+    <!-- Predicted point, trace and action path -->
+    <g transform="translate(964 36)">
+      <rect x="1" y="0" width="164" height="111" rx="12" stroke="#264f65" stroke-width="3.5" fill="#fff"/>
+      <path d="M2 23H164" stroke="#264f65" stroke-width="2.5"/>
+      <circle cx="16" cy="12" r="3.5" fill="#1e967e"/><circle cx="28" cy="12" r="3.5" fill="#829eb0"/>
+      <path d="M40 39V95M14 66H68" stroke="#a2c0cc" stroke-width="2" stroke-dasharray="3 4"/>
+      <circle cx="40" cy="66" r="16" stroke="#e88832" stroke-width="3" fill="#fff1db"/>
+      <path d="M42 66L45 91L52 83L62 82Z" stroke="#16394d" stroke-width="2.4" fill="#16394d"/>
+      <path d="M83 42H146M83 52H126" stroke="#8baebe" stroke-width="4"/>
+      <path d="M85 90L104 72L123 83L148 64" stroke="#0a937e" stroke-width="3.5" fill="none"/>
+      <g fill="#21b198" stroke="#0c796d" stroke-width="2"><circle cx="85" cy="90" r="4"/><circle cx="104" cy="72" r="4"/><circle cx="123" cy="83" r="4"/><circle cx="148" cy="64" r="4"/></g>
+    </g>
+  </g>
+  <g font-family="Arial, Helvetica, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" text-anchor="middle">
+    <text x="147" y="202" font-size="27" font-weight="700" fill="#112f44">Capture</text>
+    <text x="147" y="238" font-size="20" fill="#385b6f">File or live stream</text>
+    <text x="447" y="202" font-size="27" font-weight="700" fill="#112f44">Select frames</text>
+    <text x="447" y="238" font-size="20" fill="#385b6f">Latest frame or event</text>
+    <text x="747" y="202" font-size="27" font-weight="700" fill="#112f44">Reuse features</text>
+    <text x="747" y="238" font-size="20" fill="#385b6f">Update changed windows</text>
+    <text x="1047" y="202" font-size="27" font-weight="700" fill="#112f44">Trace outputs</text>
+    <text x="1047" y="238" font-size="20" fill="#385b6f">Text, points or actions</text>
+  </g>
+</svg>
