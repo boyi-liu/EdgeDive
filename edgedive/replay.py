@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from . import __version__
-from .schedule import Policy, Scheduler
+from .schedule import EventProbe, Policy, Scheduler
 
 DEFAULT_POLICY = Policy()
 
@@ -17,6 +17,7 @@ DEFAULT_POLICY = Policy()
 def replay(frames, backend, clock=time.perf_counter, policy=DEFAULT_POLICY):
     available = 0.0
     scheduler = Scheduler(policy)
+    probe = EventProbe(policy)
     stream = iter(frames)
     current = next(stream, None)
     while current is not None:
@@ -27,7 +28,7 @@ def replay(frames, backend, clock=time.perf_counter, policy=DEFAULT_POLICY):
         start = max(available, f.pts_ms)
         superseded = current is not None and current.pts_ms <= start
         before = clock()
-        reason, info = scheduler.decide(f, start, superseded)
+        reason, info = scheduler.decide(f, start, superseded, probe.mark(f))
         decision = clock() if policy.mode == "budget" else before
         admitted = info["charge_bytes"] > 0
         result = backend.infer(f.rgb) if admitted else None

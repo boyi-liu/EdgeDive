@@ -47,6 +47,12 @@ def main(argv=None):
     )
     cmd.add_argument("--max-gap-ms", type=float, default=200.0)
     cmd.add_argument("--event-threshold", type=float, default=0.08)
+    cmd.add_argument(
+        "--event-hold-ms",
+        type=float,
+        default=0.0,
+        help="retain one salient observation under budget scheduling",
+    )
     args = parser.parse_args(argv)
     args.policy = args.policy or ("latest" if args.live else "fifo")
     if args.live and args.policy not in ("budget", "latest"):
@@ -105,6 +111,7 @@ def main(argv=None):
             args.max_gap_ms,
             args.stride,
             args.event_threshold,
+            args.event_hold_ms,
         )
         print(
             json.dumps(

@@ -38,7 +38,7 @@ def tiles(frames, size, change_fraction, layout, seed):
         yield Frame(i, 1000 * i / 30, image.reshape(size, size, 3).copy())
 
 
-def cases(size, frames, seed, full, gbps, charge):
+def cases(size, frames, seed, full, gbps, charge, events=False):
     for scene in ("gui", "robot"):
         for mode, cache in [
             ("fifo", False),
@@ -54,6 +54,10 @@ def cases(size, frames, seed, full, gbps, charge):
                 Policy(mode, gbps, charge),
                 synthetic(frames, 30, size, scene, seed),
             )
+    if events:
+        for hold in (0, 250):
+            policy = Policy("budget", gbps, charge, event_threshold=0.01, event_hold_ms=hold)
+            yield "gui", f"event-{hold}", True, policy, synthetic(frames, 30, size, "gui", seed)
     if full:
         for layout in ("contiguous", "random"):
             for fraction in (0, 0.05, 0.25, 0.5, 0.75, 1):
@@ -160,7 +164,7 @@ def run(args):
         for rep in range(args.repeats):
             references = {}
             for scenario, mode, enabled, policy, source in cases(
-                args.size, args.frames, args.seed, args.full, args.gbps, charge
+                args.size, args.frames, args.seed, args.full, args.gbps, charge, args.events
             ):
                 case = f"{rep:02}-{scenario}-{mode}-{'reuse' if enabled else 'dense'}"
                 folder = root / case
@@ -239,6 +243,9 @@ def main():
         help="also sweep locality and input rates on the mini encoder",
     )
     cli.add_argument("--copy-probe", action="store_true")
+    cli.add_argument(
+        "--events", action="store_true", help="paired 0/250 ms event retention comparison"
+    )
     cli.add_argument("--model", help="optional local Qwen2.5-VL checkpoint")
     cli.add_argument(
         "--prompt", default="Identify the color of the small moving square in one word."

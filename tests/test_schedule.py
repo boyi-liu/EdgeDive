@@ -46,3 +46,22 @@ class ScheduleTests(unittest.TestCase):
     def test_reject_invalid(self):
         for bad in ({"gbps": 0}, {"max_gap_ms": -1}, {"stride": 0}, {"event_threshold": 1.1}):
             self.assertRaises(ValueError, Policy, **bad)
+
+    def test_one_frame_event(self):
+        # The marker appears only at t=366.7 ms, inside a 250 ms model call.
+        class Slow(Reference):
+            def infer(self, rgb):
+                nonlocal elapsed
+                elapsed += 0.250
+                return super().infer(rgb)
+
+        def now():
+            return elapsed
+
+        for hold, expected in [(0, False), (50, False), (200, True)]:
+            elapsed = 0.0
+            policy = Policy("budget", event_threshold=0.01, event_hold_ms=hold)
+            rows = list(replay(synthetic(16, size=320), Slow(), now, policy))
+            self.assertEqual(rows[11]["admitted"], expected)
+            if expected:
+                self.assertEqual(rows[11]["reason"], "retained")

@@ -1,16 +1,19 @@
-"""Bounded producer/consumer inference. Only the next observation is buffered."""
+"""Bounded producer/consumer inference. Keep the latest image and at most one short-lived event."""
 
 import threading
 import time
 
-from .schedule import Policy, Scheduler
+from .schedule import EventProbe, Policy, Scheduler
 from .sources import Frame
 
 
 class Mailbox:
     """Keep the newest pending frame and count replacements without retaining images."""
 
-    def __init__(self):
+    def __init__(self, hold_ms=0):
+        self.hold_ms = hold_ms
+        self.held = None
+        self.took_event = False
         self.lock = threading.Condition()
         self.pending = None
         self.skipped = 0
@@ -18,14 +21,21 @@ class Mailbox:
         self.closed = False
         self.error = None
 
-    def offer(self, frame):
+    def offer(self, frame, marked=False):
         with self.lock:
             if self.closed:
                 return False
             if self.pending is not None:
                 self.skipped += 1
                 self.skipped_bytes += self.pending.rgb.nbytes
-            self.pending = frame
+            if marked and self.hold_ms > 0:
+                if self.held is not None:
+                    self.skipped += 1
+                    self.skipped_bytes += self.held.rgb.nbytes
+                self.held = frame
+                self.pending = None
+            else:
+                self.pending = frame
             self.lock.notify()
             return True
 
@@ -35,9 +45,26 @@ class Mailbox:
             self.error = error
             self.lock.notify_all()
 
-    def take(self):
+    def take(self, now=None):
         with self.lock:
-            self.lock.wait_for(lambda: self.pending is not None or self.closed)
+            self.lock.wait_for(
+                lambda: self.held is not None or self.pending is not None or self.closed
+            )
+            if (
+                self.held is not None
+                and self.pending is not None
+                and now is not None
+                and now() - self.held.pts_ms > self.hold_ms
+            ):
+                self.skipped += 1
+                self.skipped_bytes += self.held.rgb.nbytes
+                self.held = None
+            self.took_event = self.held is not None
+            if self.took_event:
+                item = self.held, self.skipped, self.skipped_bytes
+                self.held = None
+                self.skipped = self.skipped_bytes = 0
+                return item
             if self.pending is None and self.error is not None:
                 raise self.error
             item = self.pending, self.skipped, self.skipped_bytes
@@ -56,7 +83,8 @@ def stream(frames, backend, policy=None, *, pace=False):
     if policy.mode not in ("latest", "budget"):
         raise ValueError("live mode requires latest or budget")
     gate = Scheduler(policy)
-    box = Mailbox()
+    box = Mailbox(policy.event_hold_ms)
+    probe = EventProbe(policy)
     stop = threading.Event()
     origin = time.perf_counter()
 
@@ -75,7 +103,7 @@ def stream(frames, backend, policy=None, *, pace=False):
                     break
                 # In unpaced mode, arrival at the application defines capture.
                 frame = item if pace else Frame(item.index, now(), item.rgb)
-                if stop.is_set() or not box.offer(frame):
+                if stop.is_set() or not box.offer(frame, probe.mark(frame)):
                     break
         except Exception as exc:  # noqa: BLE001 - deliver source failures to the consumer
             box.finish(exc)
@@ -86,11 +114,11 @@ def stream(frames, backend, policy=None, *, pace=False):
     thread.start()
     try:
         while True:
-            frame, missed, missed_bytes = box.take()
+            frame, missed, missed_bytes = box.take(now)
             if frame is None:
                 break
             start = now()
-            reason, info = gate.decide(frame, start)
+            reason, info = gate.decide(frame, start, marked=box.took_event)
             dispatch = now()
             admitted = info["charge_bytes"] > 0
             result = backend.infer(frame.rgb) if admitted else None

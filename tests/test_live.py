@@ -61,3 +61,18 @@ class LiveTests(unittest.TestCase):
             )
             self.assertEqual(report["received"], 3)
             self.assertGreaterEqual(report["p95_age_ms"], 0)
+
+    def test_event_slot_expiration(self):
+        a, b, c = synthetic(3, fps=20)
+        for clock, expected in [(110, 1), (160, 2)]:
+            box = Mailbox(hold_ms=100)
+            box.offer(a)
+            box.offer(b, marked=True)
+            box.offer(c)
+            box.finish()
+            frame, skipped, _ = box.take(lambda clock=clock: clock)
+            self.assertEqual(frame.index, expected)
+            self.assertEqual(skipped, expected)
+            if expected == 1:
+                self.assertEqual(box.take()[0].index, 2)
+            self.assertIsNone(box.take()[0])
