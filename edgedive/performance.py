@@ -1,4 +1,4 @@
-"""Interleaved, paired StarVLA latency and action checks. No action dispatch."""
+"""Paired agent inference and the StarVLA action suite. No action dispatch."""
 
 import argparse
 import csv
@@ -21,6 +21,28 @@ def order(modes, frame, repeat):
     items = modes[::-1] if repeat % 2 else modes
     offset = (frame + repeat) % len(items)
     return items[offset:] + items[:offset]
+
+
+def measure(agent, rgb, ordered_modes, activate, verify):
+    """Time the same RGB observation through each task head, excluding validation."""
+    paired = {}
+    for position, name in enumerate(ordered_modes):
+        activate(name)
+        start = time.perf_counter_ns()
+        result = agent.infer(rgb)
+        elapsed = (time.perf_counter_ns() - start) / 1e6
+        paired[name] = (position, elapsed, result)
+        m = result.metrics
+        if name != "native" and "vision_mode" not in m:
+            raise ValueError(f"{name} did not run the single-view vision path")
+        if (
+            verify
+            and name in FAST_MODES
+            and m["vision_mode"] in ("partial", "refresh")
+            and m.get("verified") is not True
+        ):
+            raise ValueError(f"{name} skipped verification")
+    return paired
 
 
 def error(reference, candidate):
@@ -63,25 +85,10 @@ def trial(agent, frames, modes, repeat, directory, verify):
         for frame in frames:
             digest.update(str(frame.rgb.shape).encode())
             digest.update(frame.rgb.tobytes())
-            paired = {}
-            for position, name in enumerate(order(modes, frame.index, repeat)):
-                activate(name)
-                start = time.perf_counter_ns()
-                result = agent.infer(frame.rgb)
-                elapsed = (time.perf_counter_ns() - start) / 1e6
-                paired[name] = (position, elapsed, result)
+            paired = measure(agent, frame.rgb, order(modes, frame.index, repeat), activate, verify)
             ref = paired["native"][2].output["actions"]
             for name, (position, elapsed, result) in paired.items():
                 m = result.metrics
-                if name != "native" and "vision_mode" not in m:
-                    raise ValueError(f"{name} did not run the single-view vision path")
-                if (
-                    verify
-                    and name in FAST_MODES
-                    and m["vision_mode"] in ("partial", "refresh")
-                    and m.get("verified") is not True
-                ):
-                    raise ValueError(f"{name} skipped verification")
                 actions = result.output["actions"]
                 record = {
                     "frame": frame.index,
