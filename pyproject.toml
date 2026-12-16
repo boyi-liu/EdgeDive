@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "edgedive"
+dynamic = ["version"]
+description = "Bandwidth-aware video inference for interactive agents"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {file = "LICENSE"}
+dependencies = ["numpy>=1.24"]
+
+[project.optional-dependencies]
+video = ["opencv-python-headless>=4.8"]
+torch = ["torch>=2.2"]
+qwen = ["torch>=2.5", "torchvision>=0.20", "transformers==4.57.6", "pillow>=10"]
+dev = ["build>=1", "ruff>=0.11"]
+
+[project.scripts]
+edgedive = "edgedive.cli:main"
+
+[project.urls]
+Repository = "https://github.com/boyi-liu/EdgeDive"
+
+[tool.setuptools]
+packages = ["edgedive"]
+
+[tool.setuptools.dynamic]
+version = {attr = "edgedive.__version__"}
+
+[tool.ruff]
+line-length = 100
